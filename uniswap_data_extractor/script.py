@@ -20,11 +20,11 @@ def main():
     """
     
     # 1. Get API key
-    api_key = os.getenv('DEFINED_FI_API_KEY')
+    api_key = os.getenv('CODEX_API_KEY')
     if not api_key:
-        print("ERROR: Please set DEFINED_FI_API_KEY environment variable")
-        print("\nGet API key from: https://www.defined.fi/")
-        print("Then: export DEFINED_FI_API_KEY='your-api-key-here'")
+        print("ERROR: Please set CODEX_API_KEY environment variable")
+        print("\nGet API key from: https://dashboard.codex.io/dashboard/api-keys")
+        print("Then: export CODEX_API_KEY='your-api-key-here'")
         return
     
     # 2. EXPLICITLY configure blockchain and DEX protocol
@@ -90,21 +90,21 @@ def main():
     )
     print()
     
-    # 8. Get pool info (optional)
-    print("-" * 60)
-    pair_metadata = fetcher.fetch_pair_metadata()
-    if pair_metadata and 'data' in pair_metadata:
-        filter_pairs = pair_metadata['data'].get('filterPairs', {})
-        pairs = filter_pairs.get('results', [])
-        if pairs:
-            pair = pairs[0]
-            print("Current Pair Metadata:")
-            print(f"  Address: {pair.get('address')}")
-            print(f"  Network ID: {pair.get('networkId')}")
-            print(f"  Liquidity: {pair.get('liquidity')}")
-            print(f"  Price: {pair.get('price')}")
-            print(f"  24h Volume: {pair.get('volume24')}")
-            print(f"  Fee: {pair.get('fee')}")
+    # # 8. Get pool info (optional)
+    # print("-" * 60)
+    # pair_metadata = fetcher.fetch_pair_metadata()
+    # if pair_metadata and 'data' in pair_metadata:
+    #     filter_pairs = pair_metadata['data'].get('filterPairs', {})
+    #     pairs = filter_pairs.get('results', [])
+    #     if pairs:
+    #         pair = pairs[0]
+    #         print("Current Pair Metadata:")
+    #         print(f"  Address: {pair.get('address')}")
+    #         print(f"  Network ID: {pair.get('networkId')}")
+    #         print(f"  Liquidity: {pair.get('liquidity')}")
+    #         print(f"  Price: {pair.get('price')}")
+    #         print(f"  24h Volume: {pair.get('volume24')}")
+    #         print(f"  Fee: {pair.get('fee')}")
     
     print()
     print("=" * 60)
@@ -116,7 +116,7 @@ def main():
 def example_multiple_pools():
     """Example: Extract from multiple pools"""
     
-    api_key = os.getenv('DEFINED_FI_API_KEY')
+    api_key = os.getenv('CODEX_API_KEY')
     if not api_key:
         return
     
