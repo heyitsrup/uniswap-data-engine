@@ -1,15 +1,14 @@
 """
-CSV Writers for Uniswap V3 data
-Handles writing data to CSV files
+CSV Writers for Codex API data
+Handles writing data to CSV files with Codex response structure
 """
 
 import csv
 from typing import List, Dict
-from datetime import datetime
 
 
 class SwapCSVWriter:
-    """Write swap data to CSV files"""
+    """Write swap data from Codex API to CSV files"""
     
     def __init__(self, filename: str, include_enriched: bool = True):
         """
@@ -31,15 +30,20 @@ class SwapCSVWriter:
         
         # Write header
         header = [
-            'timestamp', 'block_number', 'transaction_hash',
-            'token0_address', 'token0_symbol',
-            'token1_address', 'token1_symbol',
+            'timestamp', 'block_number', 'transaction_hash', 'log_index',
+            'event_type', 'event_display_type',
+            'maker', 'token0_address', 'token1_address',
             'amount0', 'amount1',
-            'sender', 'recipient'
+            'amount0_in', 'amount0_out', 'amount1_in', 'amount1_out',
+            'amount_non_liquidity_token'
         ]
         
         if self.include_enriched:
-            header.extend(['amount_usd', 'price_usd', 'price0', 'price1'])
+            header.extend([
+                'price_usd', 'price_usd_total',
+                'price_base_token', 'price_base_token_total',
+                'token0_swap_value_usd', 'token1_swap_value_usd'
+            ])
         
         self.writer.writerow(header)
         return self
@@ -49,41 +53,55 @@ class SwapCSVWriter:
         if self.file:
             self.file.close()
     
-    def write_batch(self, swaps: List[Dict]):
+    def write_batch(self, events: List[Dict]):
         """
-        Write a batch of swaps to CSV
+        Write a batch of swap events to CSV
         
         Args:
-            swaps: List of swap dictionaries
+            events: List of event dictionaries from Codex API
         """
-        for swap in swaps:
+        for event in events:
+            # Extract swap data from the nested structure
+            data = event.get('data', {})
+            
+            # Only process if it's a swap event
+            if data.get('type') != 'Swap':
+                continue
+            
             row = [
-                swap['timestamp'],
-                swap['blockNumber'],
-                swap['transactionHash'],
-                swap['token0']['address'],
-                swap['token0']['symbol'],
-                swap['token1']['address'],
-                swap['token1']['symbol'],
-                swap['amount0'],
-                swap['amount1'],
-                swap['sender'],
-                swap['recipient']
+                event.get('timestamp'),
+                event.get('blockNumber'),
+                event.get('transactionHash'),
+                event.get('logIndex'),
+                event.get('eventType'),
+                event.get('eventDisplayType'),
+                event.get('maker'),
+                event.get('token0Address'),
+                event.get('token1Address'),
+                data.get('amount0'),
+                data.get('amount1'),
+                data.get('amount0In'),
+                data.get('amount0Out'),
+                data.get('amount1In'),
+                data.get('amount1Out'),
+                data.get('amountNonLiquidityToken')
             ]
             
             if self.include_enriched:
                 row.extend([
-                    swap.get('amountUsd'),
-                    swap.get('priceUsd'),
-                    swap.get('price0'),
-                    swap.get('price1')
+                    data.get('priceUsd'),
+                    data.get('priceUsdTotal'),
+                    data.get('priceBaseToken'),
+                    data.get('priceBaseTokenTotal'),
+                    event.get('token0SwapValueUsd'),
+                    event.get('token1SwapValueUsd')
                 ])
             
             self.writer.writerow(row)
 
 
 class LiquidityEventCSVWriter:
-    """Write liquidity event data to CSV files"""
+    """Write liquidity event data from Codex API to CSV files"""
     
     def __init__(self, filename: str, include_enriched: bool = True):
         """
@@ -91,7 +109,7 @@ class LiquidityEventCSVWriter:
         
         Args:
             filename: Output CSV filename
-            include_enriched: Include USD columns
+            include_enriched: Include USD columns (minimal for liquidity events)
         """
         self.filename = filename
         self.include_enriched = include_enriched
@@ -105,16 +123,13 @@ class LiquidityEventCSVWriter:
         
         # Write header
         header = [
-            'timestamp', 'block_number', 'transaction_hash', 'event_type',
-            'token0_address', 'token0_symbol',
-            'token1_address', 'token1_symbol',
+            'timestamp', 'block_number', 'transaction_hash', 'log_index',
+            'event_type', 'event_display_type',
+            'maker', 'token0_address', 'token1_address',
             'amount0', 'amount1',
-            'sender', 'owner',
-            'liquidity', 'tick_lower', 'tick_upper'
+            'amount0_shifted', 'amount1_shifted',
+            'tick_lower', 'tick_upper'
         ]
-        
-        if self.include_enriched:
-            header.append('amount_usd')
         
         self.writer.writerow(header)
         return self
@@ -129,28 +144,33 @@ class LiquidityEventCSVWriter:
         Write a batch of liquidity events to CSV
         
         Args:
-            events: List of event dictionaries
+            events: List of event dictionaries from Codex API
         """
         for event in events:
-            row = [
-                event['timestamp'],
-                event['blockNumber'],
-                event['transactionHash'],
-                event['eventType'],
-                event['token0']['address'],
-                event['token0']['symbol'],
-                event['token1']['address'],
-                event['token1']['symbol'],
-                event['amount0'],
-                event['amount1'],
-                event['sender'],
-                event.get('owner'),
-                event.get('liquidity'),
-                event.get('tickLower'),
-                event.get('tickUpper')
-            ]
+            # Extract liquidity event data from the nested structure
+            data = event.get('data', {})
             
-            if self.include_enriched:
-                row.append(event.get('amountUsd'))
+            # Only process Mint and Burn events
+            event_type = data.get('type')
+            if event_type not in ['Mint', 'Burn']:
+                continue
+            
+            row = [
+                event.get('timestamp'),
+                event.get('blockNumber'),
+                event.get('transactionHash'),
+                event.get('logIndex'),
+                event.get('eventType'),
+                event.get('eventDisplayType'),
+                event.get('maker'),
+                event.get('token0Address'),
+                event.get('token1Address'),
+                data.get('amount0'),
+                data.get('amount1'),
+                data.get('amount0Shifted'),
+                data.get('amount1Shifted'),
+                data.get('tickLower'),
+                data.get('tickUpper')
+            ]
             
             self.writer.writerow(row)

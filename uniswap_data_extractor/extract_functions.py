@@ -1,5 +1,5 @@
 """
-Bulk Data Extractors
+Bulk Data Extractors for Codex API
 Handles pagination and bulk extraction of large datasets
 """
 
@@ -48,11 +48,12 @@ class BulkExtractor:
                 result = self.fetcher.fetch_swaps(limit=100, cursor=cursor)
                 
                 if not result or 'data' not in result:
-                    print("Failed to fetch data or reached end")
+                    print(f"Failed to fetch data. Response: {result}")
                     break
                 
-                swaps_data = result['data'].get('swaps', {})
-                items = swaps_data.get('items', [])
+                # Codex API returns data in getTokenEvents
+                events_data = result['data'].get('getTokenEvents', {})
+                items = events_data.get('items', [])
                 
                 if not items:
                     print("No more swaps available")
@@ -61,8 +62,11 @@ class BulkExtractor:
                 # Write batch
                 writer.write_batch(items)
                 
-                total_extracted += len(items)
-                cursor = swaps_data.get('cursor')
+                # Count only swap events
+                swap_count = sum(1 for item in items if item.get('data', {}).get('type') == 'Swap')
+                total_extracted += swap_count
+                
+                cursor = events_data.get('cursor')
                 
                 if not cursor:
                     print("No more pages available")
@@ -99,10 +103,11 @@ class BulkExtractor:
                 result = self.fetcher.fetch_liquidity_events(limit=100, cursor=cursor)
                 
                 if not result or 'data' not in result:
-                    print("Failed to fetch data or reached end")
+                    print(f"Failed to fetch data. Response: {result}")
                     break
                 
-                events_data = result['data'].get('events', {})
+                # Codex API returns data in getTokenEvents
+                events_data = result['data'].get('getTokenEvents', {})
                 items = events_data.get('items', [])
                 
                 if not items:
@@ -112,7 +117,11 @@ class BulkExtractor:
                 # Write batch
                 writer.write_batch(items)
                 
-                total_extracted += len(items)
+                # Count only Mint and Burn events
+                event_count = sum(1 for item in items 
+                                if item.get('data', {}).get('type') in ['Mint', 'Burn'])
+                total_extracted += event_count
+                
                 cursor = events_data.get('cursor')
                 
                 if not cursor:

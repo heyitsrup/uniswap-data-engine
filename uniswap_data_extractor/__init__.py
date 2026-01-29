@@ -1,10 +1,10 @@
 """
-DEX Data Extractor (Uniswap V3, SushiSwap, etc.)
-Modular package for extracting historical trade and liquidity data
+Codex DEX Data Extractor
+Modular package for extracting historical trade and liquidity data using Codex API
 """
 
-from .api_client import DefinedFiClient
-from .queries import UniswapQueries
+from .api_client import CodexClient
+from .codex_queries import CodexQueries
 from .fetch_functions import DEXDataFetcher
 from .write_functions import SwapCSVWriter, LiquidityEventCSVWriter
 from .extract_functions import BulkExtractor
@@ -18,10 +18,10 @@ from .config import (
     get_dex_name
 )
 
-__version__ = "2.0.0"
+__version__ = "3.0.0"
 __all__ = [
-    'DefinedFiClient',
-    'UniswapQueries',
+    'CodexClient',
+    'CodexQueries',
     'DEXDataFetcher',
     'SwapCSVWriter',
     'LiquidityEventCSVWriter',

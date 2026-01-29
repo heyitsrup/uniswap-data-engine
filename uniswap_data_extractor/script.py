@@ -4,7 +4,7 @@ Example usage with EXPLICIT blockchain and DEX protocol specification
 
 import os
 from uniswap_data_extractor import (
-    DefinedFiClient,
+    CodexClient,
     DEXDataFetcher,
     BulkExtractor,
     PoolConfig,
@@ -56,7 +56,7 @@ def main():
     print("DEX Data Extractor")
     print("=" * 60)
     
-    client = DefinedFiClient(api_key)
+    client = CodexClient(api_key)
     fetcher = DEXDataFetcher(
         api_client=client,
         pool_config=pool_config,
@@ -125,7 +125,7 @@ def example_multiple_pools():
         ("WBTC_ETH_030", 10000),
     ]
     
-    client = DefinedFiClient(api_key)
+    client = CodexClient(api_key)
     
     for pool_name, target in pools_to_extract:
         print(f"\n{'=' * 60}")

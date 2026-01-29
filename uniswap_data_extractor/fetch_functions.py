@@ -1,18 +1,18 @@
 """
-Data Fetchers for DEX pools (Uniswap, SushiSwap, etc.)
+Data Fetchers for DEX pools using Codex API
 High-level functions to fetch swaps, liquidity events, and pool stats
 """
 
 from typing import Dict, Optional
-from .api_client import DefinedFiClient
-from .queries import UniswapQueries
+from .api_client import CodexClient
+from .codex_queries import CodexQueries
 from .config import PoolConfig, validate_pool_config, get_network_name, get_dex_name
 
 
 class DEXDataFetcher:
-    """High-level data fetcher for DEX pools (Uniswap V3, SushiSwap, etc.)"""
+    """High-level data fetcher for DEX pools using Codex API"""
     
-    def __init__(self, api_client: DefinedFiClient, pool_config: PoolConfig, 
+    def __init__(self, api_client: CodexClient, pool_config: PoolConfig, 
                  include_enriched: bool = True):
         """
         Initialize data fetcher with explicit blockchain and DEX specification
@@ -27,7 +27,7 @@ class DEXDataFetcher:
         self.client = api_client
         self.pool_config = pool_config
         self.include_enriched = include_enriched
-        self.queries = UniswapQueries()
+        self.queries = CodexQueries()
         
         print(f"Configured for:")
         print(f"  Network: {get_network_name(pool_config.network)} (ID: {pool_config.network.value})")
@@ -47,9 +47,10 @@ class DEXDataFetcher:
         Returns:
             API response with swaps data
         """
-        query = self.queries.get_swaps_query(self.include_enriched)
+        query = self.queries.get_swaps_only_query(self.include_enriched)
         variables = {
-            "poolAddress": self.pool_config.pool_address,
+            "address": self.pool_config.pool_address,
+            "networkId": self.pool_config.network.value,
             "limit": limit,
             "cursor": cursor
         }
@@ -70,23 +71,24 @@ class DEXDataFetcher:
         """
         query = self.queries.get_liquidity_events_query(self.include_enriched)
         variables = {
-            "poolAddress": self.pool_config.pool_address,
+            "address": self.pool_config.pool_address,
+            "networkId": self.pool_config.network.value,
             "limit": limit,
             "cursor": cursor
         }
         
         return self.client.execute_query(query, variables)
     
-    def fetch_pool_stats(self) -> Optional[Dict]:
+    def fetch_pair_metadata(self) -> Optional[Dict]:
         """
-        Fetch current pool statistics and reserves from the configured pool
+        Fetch current pair/pool metadata and statistics from the configured pool
         
         Returns:
-            API response with pool statistics
+            API response with pair metadata
         """
-        query = self.queries.get_pool_stats_query()
+        query = self.queries.get_pair_metadata_query()
         variables = {
-            "poolAddress": self.pool_config.pool_address,
+            "address": self.pool_config.pool_address,
             "networkId": self.pool_config.network.value
         }
         
