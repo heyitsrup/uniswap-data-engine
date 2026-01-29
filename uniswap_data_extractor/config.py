@@ -102,13 +102,6 @@ COMMON_POOLS = {
         dex_protocol=DEXProtocol.UNISWAP_V3,
         description="USDC/ETH 0.3% fee tier"
     ),
-    # https://app.uniswap.org/explore/pools/ethereum/0xdce6394339af00981949f5f3baf27e3610c76326a700af57e4b3e3ae4977f78d
-    "ETH_USDC_030": PoolConfig(
-        pool_address="0xdce6394339af00981949f5f3baf27e3610c76326a700af57e4b3e3ae4977f78d",
-        network=Network.ETHEREUM,
-        dex_protocol=DEXProtocol.UNISWAP_V3,
-        description="ETH/USDC 0.3% fee tier"
-    ),
     # https://app.uniswap.org/explore/pools/ethereum/0xa6Cc3C2531FdaA6Ae1A3CA84c2855806728693e8
     "LINK_ETH_030": PoolConfig(
         pool_address="0xa6Cc3C2531FdaA6Ae1A3CA84c2855806728693e8",

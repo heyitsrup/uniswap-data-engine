@@ -34,7 +34,6 @@ class BulkExtractor:
         Returns:
             Number of records extracted
         """
-        pool_config = self.fetcher.pool_config
         print(f"Starting swap extraction")
         print(f"Target: {target_records:,} records")
         
@@ -89,7 +88,6 @@ class BulkExtractor:
         Returns:
             Number of records extracted
         """
-        pool_config = self.fetcher.pool_config
         print(f"Starting liquidity events extraction")
         print(f"Target: {target_records:,} records")
         
