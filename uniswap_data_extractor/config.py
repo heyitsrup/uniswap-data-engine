@@ -39,29 +39,96 @@ class PoolConfig(NamedTuple):
 
 # Common Uniswap V3 pools on Ethereum
 COMMON_POOLS = {
-    "USDC_ETH_005": PoolConfig(
-        pool_address="0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640",
+    # https://app.uniswap.org/explore/pools/ethereum/0x06cd6245156c3608AE67D690c125E86A8bc6a88C
+    "OMIKAMI_USDC_030": PoolConfig(
+        pool_address="0x06cd6245156c3608AE67D690c125E86A8bc6a88C",
         network=Network.ETHEREUM,
         dex_protocol=DEXProtocol.UNISWAP_V3,
-        description="USDC/ETH 0.05% fee tier"
+        description="OMIKAMI/USDC 0.3% fee tier"
     ),
-    "USDC_ETH_030": PoolConfig(
-        pool_address="0x8ad599c3a0ff1de082011efddc58f1908eb6e6d8",
+    # https://app.uniswap.org/explore/pools/ethereum/0x21b8065d10f73EE2e260e5B47D3344d3Ced7596E
+    "WISE_ETH_030": PoolConfig(
+        pool_address="0x21b8065d10f73EE2e260e5B47D3344d3Ced7596E",
         network=Network.ETHEREUM,
         dex_protocol=DEXProtocol.UNISWAP_V3,
-        description="USDC/ETH 0.3% fee tier"
+        description="WISE/ETH 0.3% fee tier"
     ),
+    # https://app.uniswap.org/explore/pools/ethereum/0x4e68Ccd3E89f51C3074ca5072bbAC773960dFa36
+    "ETH_USDT_030": PoolConfig(
+        pool_address="0x4e68Ccd3E89f51C3074ca5072bbAC773960dFa36",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="ETH/USDT 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xCBCdF9626bC03E24f779434178A73a0B4bad62eD
     "WBTC_ETH_030": PoolConfig(
-        pool_address="0xcbcdf9626bc03e24f779434178a73a0b4bad62ed",
+        pool_address="0xCBCdF9626bC03E24f779434178A73a0B4bad62eD",
         network=Network.ETHEREUM,
         dex_protocol=DEXProtocol.UNISWAP_V3,
         description="WBTC/ETH 0.3% fee tier"
     ),
-    "DAI_USDC_001": PoolConfig(
-        pool_address="0x5777d92f208679db4b9778590fa3cab3ac9e2168",
+    # https://app.uniswap.org/explore/pools/ethereum/0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640
+    "USDC_ETH_005": PoolConfig(
+        pool_address="0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
         network=Network.ETHEREUM,
         dex_protocol=DEXProtocol.UNISWAP_V3,
-        description="DAI/USDC 0.01% fee tier"
+        description="USDC/ETH 0.05% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0x99ac8cA7087fA4A2A1FB6357269965A2014ABc35
+    "WBTC_USDC_030": PoolConfig(
+        pool_address="0x99ac8cA7087fA4A2A1FB6357269965A2014ABc35",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="WBTC/USDC 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xC5c134A1f112efA96003f8559Dba6fAC0BA77692
+    "WHITE_ETH_001": PoolConfig(
+        pool_address="0xC5c134A1f112efA96003f8559Dba6fAC0BA77692",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="LINK/ETH 0.01% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0x9Db9e0e53058C89e5B94e29621a205198648425B
+    "WBTC_USDT_030": PoolConfig(
+        pool_address="0x9Db9e0e53058C89e5B94e29621a205198648425B",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="WBTC/USDT 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0x8ad599c3A0ff1De082011EFDDc58f1908eb6e6D8
+    "USDC_ETH_030": PoolConfig(
+        pool_address="0x8ad599c3A0ff1De082011EFDDc58f1908eb6e6D8",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="USDC/ETH 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xdce6394339af00981949f5f3baf27e3610c76326a700af57e4b3e3ae4977f78d
+    "ETH_USDC_030": PoolConfig(
+        pool_address="0xdce6394339af00981949f5f3baf27e3610c76326a700af57e4b3e3ae4977f78d",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="ETH/USDC 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xa6Cc3C2531FdaA6Ae1A3CA84c2855806728693e8
+    "LINK_ETH_030": PoolConfig(
+        pool_address="0xa6Cc3C2531FdaA6Ae1A3CA84c2855806728693e8",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="LINK/ETH 0.3% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xe8f7c89C5eFa061e340f2d2F206EC78FD8f7e124
+    "WBTC_cbBTC_001": PoolConfig(
+        pool_address="0xe8f7c89C5eFa061e340f2d2F206EC78FD8f7e124",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="WBTC/cbBTC 0.01% fee tier"
+    ),
+    # https://app.uniswap.org/explore/pools/ethereum/0xA43fe16908251ee70EF74718545e4FE6C5cCEc9f
+    "PEPE_ETH_030": PoolConfig(
+        pool_address="0xA43fe16908251ee70EF74718545e4FE6C5cCEc9f",
+        network=Network.ETHEREUM,
+        dex_protocol=DEXProtocol.UNISWAP_V3,
+        description="PEPE/ETH 0.3% fee tier"
     ),
 }
 
