@@ -68,7 +68,7 @@ def main():
     print()
     
     # 5. Set extraction parameters
-    target_records = 10000  # Change to 500000 for full extraction
+    target_records = 50  # Change to 500000 for full extraction
     print(f"Target records: {target_records:,}")
     print()
     

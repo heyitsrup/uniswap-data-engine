@@ -4,7 +4,7 @@ from typing import Dict, Optional
 
 class DefinedFiClient:
     
-    def __init__(self, api_key: str, base_url: str = "https://graph.defined.fi/graphql"):
+    def __init__(self, api_key: str, base_url: str = "https://graph.codex.io/graphql"):
         self.api_key = api_key
         self.base_url = base_url
         self.headers = {
