@@ -92,17 +92,19 @@ def main():
     
     # 8. Get pool info (optional)
     print("-" * 60)
-    pool_stats = fetcher.fetch_pool_stats()
-    if pool_stats and 'data' in pool_stats:
-        pool_data = pool_stats['data'].get('getPoolByAddress')
-        if pool_data:
-            print("Current Pool Statistics:")
-            print(f"  Token0: {pool_data['token0']['symbol']}")
-            print(f"  Token1: {pool_data['token1']['symbol']}")
-            print(f"  Reserve USD: ${float(pool_data['reserveUsd']):,.2f}")
-            print(f"  24h Volume: ${float(pool_data['volumeUsd24h']):,.2f}")
-            print(f"  Fee Tier: {pool_data['feeTier']}")
-            print(f"  Liquidity: {pool_data['liquidity']}")
+    pair_metadata = fetcher.fetch_pair_metadata()
+    if pair_metadata and 'data' in pair_metadata:
+        filter_pairs = pair_metadata['data'].get('filterPairs', {})
+        pairs = filter_pairs.get('results', [])
+        if pairs:
+            pair = pairs[0]
+            print("Current Pair Metadata:")
+            print(f"  Address: {pair.get('address')}")
+            print(f"  Network ID: {pair.get('networkId')}")
+            print(f"  Liquidity: {pair.get('liquidity')}")
+            print(f"  Price: {pair.get('price')}")
+            print(f"  24h Volume: {pair.get('volume24')}")
+            print(f"  Fee: {pair.get('fee')}")
     
     print()
     print("=" * 60)
