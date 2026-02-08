@@ -23,19 +23,18 @@ def main():
     
     # Define multiple pools to extract
     pools_to_extract = [
-        ("OMIKAMI_USDC_030", 1000),
+        # ("OMIKAMI_USDC_030", 1000),
         ("WISE_ETH_030", 1000),
         ("ETH_USDT_030", 1000),
         ("WBTC_ETH_030", 1000),
         ("USDC_ETH_005", 1000),
         ("WBTC_USDC_030", 1000),
-        ("WBTC_USDC_030", 1000),
-        ("WHITE_ETH_001", 1000),
+        # ("WHITE_ETH_001", 1000),
         ("WBTC_USDT_030", 1000),
         ("USDC_ETH_030", 1000),
         ("LINK_ETH_030", 1000),
         ("WBTC_cbBTC_001", 1000),
-        ("PEPE_ETH_030", 1000),
+        # ("PEPE_ETH_030", 1000),
     ]
     
     client = CodexClient(api_key)

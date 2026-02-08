@@ -53,7 +53,7 @@ pip install requests
 
 ### 2. Set API Key
 ```bash
-export DEFINED_FI_API_KEY='your-api-key-here'
+export CODEX_API_KEY='your-api-key-here'
 ```
 
 ### 3. Run Example
