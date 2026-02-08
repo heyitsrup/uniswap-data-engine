@@ -5,7 +5,7 @@ Example usage with EXPLICIT blockchain and DEX protocol specification
 import os
 
 from matplotlib.pylab import rint
-from uniswap_data_extractor import (
+from extract_data import (
     CodexClient,
     DEXDataFetcher,
     BulkExtractor,
