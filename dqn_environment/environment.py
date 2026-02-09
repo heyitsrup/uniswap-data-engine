@@ -119,8 +119,12 @@ class AMMEnvironment(gym.Env):
         
         # Validate required columns
         required_columns = [
-            'timestamp', 'reserve0', 'reserve1', 'volume', 
-            'price', 'pool_id'
+            'window_start', 'window_end', 'pool_id',
+            'total_volume_token0', 'total_volume_token1',
+            'close_price', 'open_price', 'high_price', 'low_price',
+            'price_volatility', 'log_returns',
+            'net_liquidity_token0', 'net_liquidity_token1',
+            'num_swaps'
         ]
         
         missing_columns = [col for col in required_columns if col not in self.data.columns]
@@ -128,7 +132,7 @@ class AMMEnvironment(gym.Env):
             raise ValueError(f"Missing required columns: {missing_columns}")
         
         # Sort by timestamp
-        self.data = self.data.sort_values('timestamp').reset_index(drop=True)
+        self.data = self.data.sort_values('window_start').reset_index(drop=True)
         
         # Calculate derived features
         self._calculate_derived_features()
@@ -142,21 +146,57 @@ class AMMEnvironment(gym.Env):
     
     def _calculate_derived_features(self) -> None:
         """Calculate additional features from raw data."""
-        # Price changes
-        self.data['price_change_1'] = self.data['price'].pct_change(1)
-        self.data['price_change_5'] = self.data['price'].pct_change(5)
-        self.data['price_change_20'] = self.data['price'].pct_change(20)
+        # Use close_price for calculations
+        price_col = 'close_price'
         
-        # Volume features
-        self.data['volume_ma_5'] = self.data['volume'].rolling(window=5).mean()
-        self.data['volume_ma_20'] = self.data['volume'].rolling(window=20).mean()
+        # Price changes (if not already calculated as log_returns)
+        if 'price_change_1' not in self.data.columns:
+            self.data['price_change_1'] = self.data[price_col].pct_change(1)
+        if 'price_change_5' not in self.data.columns:
+            self.data['price_change_5'] = self.data[price_col].pct_change(5)
+        if 'price_change_20' not in self.data.columns:
+            self.data['price_change_20'] = self.data[price_col].pct_change(20)
         
-        # Volatility features
-        self.data['volatility_5'] = self.data['price_change_1'].rolling(window=5).std()
-        self.data['volatility_20'] = self.data['price_change_1'].rolling(window=20).std()
+        # Volume features (using total_volume_token0)
+        volume_col = 'total_volume_token0'
+        if 'volume_ma_5' not in self.data.columns:
+            self.data['volume_ma_5'] = self.data[volume_col].rolling(window=5).mean()
+        if 'volume_ma_20' not in self.data.columns:
+            self.data['volume_ma_20'] = self.data[volume_col].rolling(window=20).mean()
         
-        # Reserve features
-        self.data['reserve_ratio'] = self.data['reserve0'] / (self.data['reserve1'] + 1e-8)
+        # Volatility features (use existing price_volatility or calculate)
+        if 'volatility_5' not in self.data.columns:
+            if 'price_volatility' in self.data.columns:
+                self.data['volatility_5'] = self.data['price_volatility'].rolling(window=5).mean()
+            else:
+                self.data['volatility_5'] = self.data['price_change_1'].rolling(window=5).std()
+        
+        if 'volatility_20' not in self.data.columns:
+            if 'price_volatility' in self.data.columns:
+                self.data['volatility_20'] = self.data['price_volatility'].rolling(window=20).mean()
+            else:
+                self.data['volatility_20'] = self.data['price_change_1'].rolling(window=20).std()
+        
+        # Liquidity ratio features (using net liquidity)
+        if 'liquidity_ratio' not in self.data.columns:
+            self.data['liquidity_ratio'] = self.data['net_liquidity_token0'] / (self.data['net_liquidity_token1'] + 1e-8)
+        
+        # Reserve-like features from liquidity (for backward compatibility)
+        # Treat cumulative net liquidity as proxy for reserves
+        if 'reserve0' not in self.data.columns:
+            self.data['reserve0'] = self.data['total_liquidity_added_token0'].cumsum()
+        if 'reserve1' not in self.data.columns:
+            self.data['reserve1'] = self.data['total_liquidity_added_token1'].cumsum()
+        if 'reserve_ratio' not in self.data.columns:
+            self.data['reserve_ratio'] = self.data['reserve0'] / (self.data['reserve1'] + 1e-8)
+        
+        # Add price column as alias to close_price for backward compatibility
+        if 'price' not in self.data.columns:
+            self.data['price'] = self.data['close_price']
+        
+        # Add volume column as alias to total_volume_token0 for backward compatibility
+        if 'volume' not in self.data.columns:
+            self.data['volume'] = self.data['total_volume_token0']
         
         # Fill NaN values
         self.data = self.data.fillna(method='bfill').fillna(0)
