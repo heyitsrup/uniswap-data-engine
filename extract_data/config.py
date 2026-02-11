@@ -24,11 +24,6 @@ COMMON_POOLS = {
         pool_address="0x4e68Ccd3E89f51C3074ca5072bbAC773960dFa36",
         description="ETH/USDT 0.3% fee tier"
     ),
-    # https://app.uniswap.org/explore/pools/base/0x6c561B446416E1A00E8E93E221854d6eA4171372
-    "ETH_USDC_005": PoolConfig(
-        pool_address="0x6c561B446416E1A00E8E93E221854d6eA4171372",
-        description="ETH/USDC 0.05% fee tier"
-    ),
     # https://app.uniswap.org/explore/pools/ethereum/0xCBCdF9626bC03E24f779434178A73a0B4bad62eD
     "WBTC_ETH_005": PoolConfig(
         pool_address="0xCBCdF9626bC03E24f779434178A73a0B4bad62eD",
