@@ -20,7 +20,6 @@ def main():
         ("WISE_ETH_030", 1000),
         ("USDC_ETH_005", 1000),
         ("ETH_USDT_030", 1000),
-        ("ETH_USDC_005", 1000),
         ("WBTC_ETH_005", 1000),
         ("WBTC_USDC_030", 1000)
     ]
