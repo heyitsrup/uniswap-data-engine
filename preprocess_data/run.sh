@@ -16,7 +16,6 @@ WINDOW_SIZE=3600  # 60 min default
 
 # Pool names
 POOLS=(
-    "WISE_ETH_030"
     "USDC_ETH_005"
     "ETH_USDT_030"
     "WBTC_ETH_005"

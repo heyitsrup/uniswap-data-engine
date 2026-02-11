@@ -7,6 +7,8 @@
 
 vector<SwapEvent> load_swaps(const string& filename) {
     vector<SwapEvent> swaps;
+    swaps.reserve(2000);
+    
     ifstream file(filename);
     
     if (!file.is_open()) {
@@ -23,9 +25,11 @@ vector<SwapEvent> load_swaps(const string& filename) {
         if (line.empty()) continue;
         
         auto fields = split_csv_line(line);
-        if (fields.size() != 16) {
+        
+        // YOUR CSV HAS 11 FIELDS, NOT 16!
+        if (fields.size() != 11) {
             cerr << "Bad swap row at line " << line_num
-                << " (fields=" << fields.size() << ")\n";
+                << " (fields=" << fields.size() << ", expected 11)" << endl;
             continue;
         }
         
@@ -41,10 +45,13 @@ vector<SwapEvent> load_swaps(const string& filename) {
         swap.token1_address = fields[8];
         swap.amount0 = safe_stod(fields[9]);
         swap.amount1 = safe_stod(fields[10]);
-        swap.amount0_in = safe_stod(fields[11]);
-        swap.amount0_out = safe_stod(fields[12]);
-        swap.amount1_in = safe_stod(fields[13]);
-        swap.amount1_out = safe_stod(fields[14]);
+        
+        // These fields don't exist in your CSV - set to zero
+        swap.amount0_in = 0.0;
+        swap.amount0_out = 0.0;
+        swap.amount1_in = 0.0;
+        swap.amount1_out = 0.0;
+        
         swap.pool_id = create_pool_id(swap.token0_address, swap.token1_address);
         
         swaps.push_back(swap);
@@ -57,6 +64,8 @@ vector<SwapEvent> load_swaps(const string& filename) {
 
 vector<LiquidityEvent> load_liquidity_events(const string& filename) {
     vector<LiquidityEvent> events;
+    events.reserve(2000);
+    
     ifstream file(filename);
     
     if (!file.is_open()) {
@@ -73,9 +82,11 @@ vector<LiquidityEvent> load_liquidity_events(const string& filename) {
         if (line.empty()) continue;
         
         auto fields = split_csv_line(line);
+        
+        // Liquidity CSV should have 15 fields
         if (fields.size() != 15) {
             cerr << "Bad liquidity row at line " << line_num
-                << " (fields=" << fields.size() << ")\n";
+                << " (fields=" << fields.size() << ", expected 15)" << endl;
             continue;
         }
         
