@@ -45,11 +45,6 @@ class CodexQueries:
                   type
                   amount0
                   amount1
-                  amount0In
-                  amount0Out
-                  amount1In
-                  amount1Out
-                  amountNonLiquidityToken{enriched_fields}
                 }}
               }}
             }}

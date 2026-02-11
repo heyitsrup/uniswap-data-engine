@@ -1,9 +1,5 @@
-#!/bin/bash
-
-# Batch Processing Script for Multiple Uniswap V3 Pools
-
 echo "=========================================================="
-echo "Uniswap V3 Multi-Pool Batch Preprocessor"
+echo "Uniswap Data Preprocessor"
 echo "=========================================================="
 
 # Colors for output
@@ -16,31 +12,26 @@ NC='\033[0m' # No Color
 # Configuration
 RAW_DATA_DIR="../raw_data"
 OUTPUT_DIR="../processed_data"
-WINDOW_SIZE=300  # 5 min default
+WINDOW_SIZE=3600  # 60 min default
 
 # Pool names
 POOLS=(
     "WISE_ETH_030"
-    "ETH_USDT_030"
-    "WBTC_ETH_030"
     "USDC_ETH_005"
+    "ETH_USDT_030"
+    "WBTC_ETH_005"
     "WBTC_USDC_030"
-    "WBTC_USDT_030"
-    "USDC_ETH_030"
-    "LINK_ETH_030"
-    "WBTC_cbBTC_001"
 )
 
-# Check if preprocessor is compiled
-if [ ! -f "uniswap_preprocess" ]; then
+if [ ! -f "preprocess_data" ]; then
     echo -e "${YELLOW}Preprocessor not found. Compiling...${NC}"
-    g++ -std=c++17 -O3 -Wall -Wextra -o uniswap_preprocess uniswap_preprocess.cpp
+    g++ -std=c++17 -O3 -Wall -Wextra -o preprocess_data preprocess_data.cpp
     
     if [ $? -ne 0 ]; then
         echo -e "${RED}Error: Compilation failed!${NC}"
         exit 1
     fi
-    echo -e "${GREEN}✓ Compilation successful${NC}"
+    echo -e "${GREEN}Compilation successful${NC}"
 fi
 
 # Create output directory
@@ -50,14 +41,6 @@ mkdir -p "$OUTPUT_DIR"
 if [ ! -d "$RAW_DATA_DIR" ]; then
     echo -e "${RED}Error: $RAW_DATA_DIR directory not found!${NC}"
     echo "Please create the directory and place your CSV files in it."
-    echo ""
-    echo "Expected structure:"
-    echo "  raw_data/"
-    echo "    ├── OMIKAMI_USDC_030_swaps.csv"
-    echo "    ├── OMIKAMI_USDC_030_liquidity.csv"
-    echo "    ├── WISE_ETH_030_swaps.csv"
-    echo "    ├── WISE_ETH_030_liquidity.csv"
-    echo "    └── ..."
     exit 1
 fi
 
@@ -88,13 +71,13 @@ for POOL in "${POOLS[@]}"; do
     
     # Check if input files exist
     if [ ! -f "$SWAPS_FILE" ]; then
-        echo -e "  ${RED}✗ Swaps file not found: $SWAPS_FILE${NC}"
+        echo -e "  ${RED}Swaps file not found: $SWAPS_FILE${NC}"
         ((POOLS_SKIPPED++))
         continue
     fi
     
     if [ ! -f "$LIQUIDITY_FILE" ]; then
-        echo -e "  ${RED}✗ Liquidity file not found: $LIQUIDITY_FILE${NC}"
+        echo -e "  ${RED}Liquidity file not found: $LIQUIDITY_FILE${NC}"
         ((POOLS_SKIPPED++))
         continue
     fi
@@ -104,7 +87,7 @@ for POOL in "${POOLS[@]}"; do
     LIQUIDITY_LINES=$(wc -l < "$LIQUIDITY_FILE")
     
     if [ $SWAPS_LINES -le 1 ] && [ $LIQUIDITY_LINES -le 1 ]; then
-        echo -e "  ${YELLOW}⚠ Both files are empty, skipping${NC}"
+        echo -e "  ${YELLOW}Both files are empty, skipping${NC}"
         ((POOLS_SKIPPED++))
         continue
     fi
@@ -112,14 +95,14 @@ for POOL in "${POOLS[@]}"; do
     echo "  Swaps: $SWAPS_LINES lines, Liquidity: $LIQUIDITY_LINES lines"
     
     # Process the pool
-    ./uniswap_preprocess "$SWAPS_FILE" "$LIQUIDITY_FILE" "$OUTPUT_FILE" "$WINDOW_SIZE"
+    ./preprocess_data "$SWAPS_FILE" "$LIQUIDITY_FILE" "$OUTPUT_FILE" "$WINDOW_SIZE"
     
     if [ $? -eq 0 ] && [ -f "$OUTPUT_FILE" ]; then
         OUTPUT_LINES=$(wc -l < "$OUTPUT_FILE")
-        echo -e "  ${GREEN}✓ Success: Generated $OUTPUT_LINES rows${NC}"
+        echo -e "  ${GREEN}Success: Generated $OUTPUT_LINES rows${NC}"
         ((POOLS_PROCESSED++))
     else
-        echo -e "  ${RED}✗ Failed to process${NC}"
+        echo -e "  ${RED}Failed to process${NC}"
         ((POOLS_FAILED++))
     fi
     
@@ -155,7 +138,7 @@ if [ $POOLS_PROCESSED -gt 0 ]; then
         done
         
         COMBINED_LINES=$(wc -l < "$COMBINED_OUTPUT")
-        echo -e "${GREEN}✓ Combined output: $COMBINED_OUTPUT${NC}"
+        echo -e "${GREEN}Combined output: $COMBINED_OUTPUT${NC}"
         echo -e "  Total rows: $COMBINED_LINES (including header)"
     fi
     
@@ -173,7 +156,7 @@ if [ $POOLS_PROCESSED -gt 0 ]; then
     
     if [ -f "pool_summary.csv" ]; then
         mv pool_summary.csv "$COMBINED_SUMMARY"
-        echo -e "${GREEN}✓ Combined summary: $COMBINED_SUMMARY${NC}"
+        echo -e "${GREEN}Combined summary: $COMBINED_SUMMARY${NC}"
     fi
 fi
 

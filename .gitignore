@@ -2,5 +2,5 @@
 .env
 /raw_data/
 /processed_data/
-extract_data/__pycache__/
+/extract_data/__pycache__/
 .vscode/
