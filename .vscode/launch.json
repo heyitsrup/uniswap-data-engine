@@ -1,0 +1,149 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug script",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "extract_data.script",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Debug Preprocessor",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/preprocess_data",
+            "args": [
+                "../raw_data/ETH_USDT_030_swaps.csv",
+                "../raw_data/ETH_USDT_030_liquidity.csv",
+                "../processed_data/ETH_USDT_030_aggregated.csv",
+                "3600"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Set Disassembly Flavor to Intel",
+                    "text": "-gdb-set disassembly-flavor intel",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "build-debug",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "logging": {
+                "trace": true,
+                "traceResponse": true,
+                "engineLogging": true
+            }
+        },
+        {
+            "name": "Debug with Smaller Dataset",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/preprocess_data",
+            "args": [
+                "../raw_data/WISE_ETH_030_swaps.csv",
+                "../raw_data/WISE_ETH_030_liquidity.csv",
+                "../processed_data/test_output.csv",
+                "3600"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ],
+            "preLaunchTask": "build-debug"
+        },
+        {
+            "name": "Debug with Breakpoints in Load",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/preprocess_data",
+            "args": [
+                "../raw_data/ETH_USDT_030_swaps.csv",
+                "../raw_data/ETH_USDT_030_liquidity.csv",
+                "../processed_data/debug_output.csv",
+                "3600"
+            ],
+            "stopAtEntry": true,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                },
+                {
+                    "description": "Break on segfault",
+                    "text": "catch signal SIGSEGV",
+                    "ignoreFailures": false
+                },
+                {
+                    "description": "Break on abort",
+                    "text": "catch signal SIGABRT",
+                    "ignoreFailures": false
+                }
+            ],
+            "preLaunchTask": "build-debug"
+        },
+        {
+            "name": "Attach to Running Process",
+            "type": "cppdbg",
+            "request": "attach",
+            "program": "${workspaceFolder}/preprocess_data",
+            "processId": "${command:pickProcess}",
+            "MIMode": "gdb",
+            "setupCommands": [
+                {
+                    "description": "Enable pretty-printing for gdb",
+                    "text": "-enable-pretty-printing",
+                    "ignoreFailures": true
+                }
+            ]
+        },
+        {
+            "name": "Debug with Valgrind (Memory Check)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "/usr/bin/valgrind",
+            "args": [
+                "--leak-check=full",
+                "--show-leak-kinds=all",
+                "--track-origins=yes",
+                "--verbose",
+                "${workspaceFolder}/preprocess_data",
+                "../raw_data/ETH_USDT_030_swaps.csv",
+                "../raw_data/ETH_USDT_030_liquidity.csv",
+                "../processed_data/valgrind_output.csv",
+                "3600"
+            ],
+            "stopAtEntry": false,
+            "cwd": "${workspaceFolder}",
+            "environment": [],
+            "externalConsole": false,
+            "MIMode": "gdb",
+            "preLaunchTask": "build-debug"
+        }
+    ]
+}
