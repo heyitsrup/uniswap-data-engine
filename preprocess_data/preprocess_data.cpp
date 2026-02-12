@@ -18,105 +18,6 @@
 using namespace std;
 
 // ============================================================================
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-// DATA STRUCTURES
-// ============================================================================
-
-struct SwapEvent
-{
-    uint64_t timestamp;                // Unix timestamp of the swap event
-    uint64_t block_number;             // Block number in which the swap occurred
-    string transaction_hash;           // Hash of the transaction containing the swap
-    uint64_t log_index;                // Log index of the swap event within the transaction
-    string event_type;                 // Type of the event (e.g., "swap")
-    string event_display_type;         // Display type for the event (e.g., "Swap")
-    string maker;                      // Address of the swap initiator (the "maker" of the swap)
-    string token0_address;             // Address of token0 in the pool (e.g., WETH)
-    string token1_address;             // Address of token1 in the pool (e.g., USDT)
-    double amount0;                    // Amount of token0 involved in the swap (positive for token0 received by the pool, negative for token0 sent out)
-    double amount1;                    // Amount of token1 involved in the swap (positive for token1 received by the pool, negative for token1 sent out)
-    double amount0_in;                 // Amount of token0 sent into the pool (positive value, 0 if token0 is not input)
-    double amount0_out;                // Amount of token0 sent out from the pool (positive value, 0 if token0 is not output)
-    double amount1_in;                 // Amount of token1 sent into the pool (positive value, 0 if token1 is not input)
-    double amount1_out;                // Amount of token1 sent out from the pool (positive value, 0 if token1 is not output)
-    double amount_non_liquidity_token; // Amount of the non-liquidity token involved in the swap (positive for amount received by the pool, negative for amount sent out)
-    string pool_id;                    // The unique identifier for the Uniswap V3 pool; {token0_address}_{token1_address} format
-};
-
-struct LiquidityEvent
-{
-    uint64_t timestamp;        // Unix timestamp of the liquidity event
-    uint64_t block_number;     // Block number in which the liquidity event occurred
-    string transaction_hash;   // Hash of the transaction containing the liquidity event
-    uint64_t log_index;        // Log index of the liquidity event within the transaction
-    string event_type;         // Type of the event (e.g., "mint" or "burn")
-    string event_display_type; // Display type for the event (e.g., "Mint" or "Burn")
-    string maker;              // Address of the liquidity provider (the "maker" of the liquidity event)
-    string token0_address;     // Address of token0 in the pool (e.g., WETH)
-    string token1_address;     // Address of token1 in the pool (e.g., USDT)
-    double amount0;            // Amount of token0 involved in the liquidity event (positive for mints, negative for burns)
-    double amount1;            // Amount of token1 involved in the liquidity event (positive for mints, negative for burns)
-    double amount0_shifted;    // Amount of token0 shifted in the liquidity event (positive for mints, negative for burns, 0 if no shift)
-    double amount1_shifted;    // Amount of token1 shifted in the liquidity event (positive for mints, negative for burns, 0 if no shift)
-    int64_t tick_lower;        // Lower tick of the liquidity position (for mints) or the position being removed (for burns)
-    int64_t tick_upper;        // Upper tick of the liquidity position (for mints) or the position being removed (for burns)
-    string pool_id;            // The unique identifier for the Uniswap V3 pool; {token0_address}_{token1_address} format
-};
-
-struct PoolMetrics
-{
-    string pool_id;        // The unique identifier for the Uniswap V3 pool; {token0_address}_{token1_address} format
-    uint64_t window_start; // Unix timestamp marking the beginning of this time window
-    uint64_t window_end;   // Unix timestamp marking the end of this time window
-
-    // Trading metrics
-    double total_volume_token0; // Total amount of token0 (WETH) traded during this window
-    double total_volume_token1; // Total amount of token1 (USDT) traded during this window
-    double volume_in_token0;    // Total amount of token0 received by the pool (swaps where token0 is input)
-    double volume_out_token0;   // Total amount of token0 sent out by the pool (swaps where token0 is output)
-    double volume_in_token1;    // Total amount of token1 received by the pool (swaps where token1 is input)
-    double volume_out_token1;   // Total amount of token1 sent out by the pool (swaps where token1 is output)
-    int num_swaps;              // Total number of swap events in this window
-
-    // Liquidity metrics
-    double net_liquidity_token0;           // Net change in token0 liquidity (total added - total removed) during this window
-    double net_liquidity_token1;           // Net change in token1 liquidity (total added - total removed) during this window
-    double total_liquidity_added_token0;   // Total amount of token0 added to the pool (sum of all mints) during this window
-    double total_liquidity_removed_token0; // Total amount of token0 removed from the pool (sum of all burns) during this window
-    double total_liquidity_added_token1;   // Total amount of token1 added to the pool (sum of all mints) during this window
-    double total_liquidity_removed_token1; // Total amount of token1 removed from the pool (sum of all burns) during this window
-    int num_liquidity_events;              // Total number of liquidity events (mints + burns) in this window
-    int num_mints;                         // Total number of mint events in this window
-    int num_burns;                         // Total number of burn events in this window
-
-    // Price metrics
-    double open_price;   // Price at the beginning of the window (price of token1 in terms of token0)
-    double close_price;  // Price at the end of the window (price of token1 in terms of token0)
-    double high_price;   // Highest price during the window (price of token1 in terms of token0)
-    double low_price;    // Lowest price during the window (price of token1 in terms of token0)
-    double mean_price;   // Average price during the window (price of token1 in terms of token0)
-    double median_price; // Median price during the window (price of token1 in terms of token0)
-
-    // Volatility metrics
-    double price_volatility; // Standard deviation of log returns during the window
-    double log_returns;      // Log return from open to close price during the window
-    double price_range;      // Difference between high and low price during the window
-
-    // Tick range metrics
-    int64_t min_tick_lower; // Minimum tick_lower observed in liquidity events during this window
-    int64_t max_tick_upper; // Maximum tick_upper observed in liquidity events during this window
-    double tick_range_avg;  // Average tick range (tick_upper - tick_lower) observed in liquidity events during this window
-};
-
-// ============================================================================
-// UTILITY FUNCTIONS
-// ============================================================================
-
-uint64_t parse_timestamp(const string &ts_str)
-{
-    try
-    {
-=======
 // UTILITY FUNCTIONS
 // ============================================================================
 
@@ -132,7 +33,6 @@ using namespace std;
 uint64_t parse_timestamp(const string& ts_str) {
     if (ts_str.empty()) return 0;
     try {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
         return stoull(ts_str);
     }
     catch (...)
@@ -160,24 +60,6 @@ double safe_stod(const string &s)
     if (s.empty())
         return 0.0;
 
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-    char *end = nullptr;
-    double v = strtod(s.c_str(), &end);
-
-    if (end == s.c_str())
-        return 0.0; // no parse
-    if (!isfinite(v))
-        return 0.0; // NaN / inf guard
-
-    return v;
-}
-
-string trim(const string &str)
-{
-    size_t first = str.find_first_not_of(" \t\r\n\"");
-    if (first == string::npos)
-        return "";
-=======
     try {
         double v = stod(s);
         if (!isfinite(v)) return 0.0;
@@ -193,41 +75,16 @@ string trim(const string& str) {
     size_t first = str.find_first_not_of(" \t\r\n\"");
     if (first == string::npos) return "";
     
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
     size_t last = str.find_last_not_of(" \t\r\n\"");
     return str.substr(first, last - first + 1);
 }
 
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-vector<string> split_csv_line(const string &line)
-{
-    vector<string> result;
-    string current;
-    bool in_quotes = false;
-
-    for (char c : line)
-    {
-        if (c == '"')
-        {
-            in_quotes = !in_quotes;
-        }
-        else if (c == ',' && !in_quotes)
-        {
-            result.push_back(trim(current));
-            current.clear();
-        }
-        else
-        {
-            current += c;
-        }
-=======
 // COMPLETELY REWRITTEN - SAFER CSV PARSER
 vector<string> split_csv_line(const string& line) {
     vector<string> result;
     
     if (line.empty()) {
         return result;
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
     }
     
     // Use stringstream approach - much safer
@@ -241,11 +98,6 @@ vector<string> split_csv_line(const string& line) {
     return result;
 }
 
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-string create_pool_id(const string &token0, const string &token1)
-{
-    return token0 + "_" + token1;
-=======
 string create_pool_id(const string& token0, const string& token1) {
     // Validate inputs
     if (token0.empty() || token1.empty()) {
@@ -259,7 +111,6 @@ string create_pool_id(const string& token0, const string& token1) {
     result += "_";
     result += token1;
     return result;
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
 }
 
 // ============================================================================
@@ -269,21 +120,10 @@ string create_pool_id(const string& token0, const string& token1) {
 vector<SwapEvent> load_swaps(const string &filename)
 {
     vector<SwapEvent> swaps;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-    ifstream file(filename);
-
-    if (!file.is_open())
-    {
-        cerr << "Error: Cannot open swaps file: " << filename << endl;
-        return swaps;
-    }
-
-=======
     swaps.reserve(2000);
     
     ifstream file(filename);
     
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
     string line;
     getline(file, line); // Skip header
 
@@ -295,39 +135,14 @@ vector<SwapEvent> load_swaps(const string &filename)
             continue;
 
         auto fields = split_csv_line(line);
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-        if (fields.size() != 16)
-        {
-=======
         
         if (fields.size() != 11) {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
             cerr << "Bad swap row at line " << line_num
                  << " (fields=" << fields.size() << ")\n";
             continue;
         }
 
         SwapEvent swap;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-        swap.timestamp = parse_timestamp(fields[0]);
-        swap.block_number = parse_int64(fields[1]);
-        swap.transaction_hash = fields[2];
-        swap.log_index = parse_int64(fields[3]);
-        swap.event_type = fields[4];
-        swap.event_display_type = fields[5];
-        swap.maker = fields[6];
-        swap.token0_address = fields[7];
-        swap.token1_address = fields[8];
-        swap.amount0 = safe_stod(fields[9]);
-        swap.amount1 = safe_stod(fields[10]);
-        swap.amount0_in = safe_stod(fields[11]);
-        swap.amount0_out = safe_stod(fields[12]);
-        swap.amount1_in = safe_stod(fields[13]);
-        swap.amount1_out = safe_stod(fields[14]);
-        swap.amount_non_liquidity_token = safe_stod(fields[15]);
-        swap.pool_id = create_pool_id(swap.token0_address, swap.token1_address);
-
-=======
         try {
             swap.timestamp = parse_timestamp(fields[0]);
             swap.block_number = parse_int64(fields[1]);
@@ -346,7 +161,6 @@ vector<SwapEvent> load_swaps(const string &filename)
             continue;
         }
         
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
         swaps.push_back(swap);
     }
 
@@ -499,56 +313,16 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
 
         vector<SwapEvent> pool_swaps;
         vector<LiquidityEvent> pool_liq_events;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-        for (const auto &swap : swaps)
-        {
-            if (swap.pool_id == pool_id)
-                pool_swaps.push_back(swap);
-=======
         
         // Filter events for this pool
         for (const auto& swap : swaps) {
             if (swap.pool_id == pool_id) pool_swaps.push_back(swap);
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
         }
         for (const auto &event : liquidity_events)
         {
             if (event.pool_id == pool_id)
                 pool_liq_events.push_back(event);
         }
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-        if (pool_swaps.empty() && pool_liq_events.empty())
-            continue;
-
-        sort(pool_swaps.begin(), pool_swaps.end(),
-             [](const SwapEvent &a, const SwapEvent &b)
-             { return a.timestamp < b.timestamp; });
-        sort(pool_liq_events.begin(), pool_liq_events.end(),
-             [](const LiquidityEvent &a, const LiquidityEvent &b)
-             { return a.timestamp < b.timestamp; });
-
-        uint64_t min_time = UINT64_MAX;
-        uint64_t max_time = 0;
-
-        for (const auto &swap : pool_swaps)
-        {
-            min_time = min(min_time, swap.timestamp);
-            max_time = max(max_time, swap.timestamp);
-        }
-        for (const auto &event : pool_liq_events)
-        {
-            min_time = min(min_time, event.timestamp);
-            max_time = max(max_time, event.timestamp);
-        }
-
-        vector<PoolMetrics> windows;
-        uint64_t current_window_start = min_time;
-
-        while (current_window_start <= max_time)
-        {
-=======
         
         if (pool_swaps.empty() && pool_liq_events.empty()) {
             cout << "    Warning: No events for pool " << pool_id << ", skipping" << endl;
@@ -618,19 +392,14 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
         while (current_window_start <= max_time && iteration_count < MAX_ITERATIONS) {
             iteration_count++;
             
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
             uint64_t window_end = current_window_start + window_size_seconds;
 
             PoolMetrics metrics;
             metrics.pool_id = pool_id;
             metrics.window_start = current_window_start;
             metrics.window_end = window_end;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-=======
             
             // Initialize all metrics to zero
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
             metrics.total_volume_token0 = 0.0;
             metrics.total_volume_token1 = 0.0;
             metrics.volume_in_token0 = 0.0;
@@ -666,24 +435,6 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
 
             vector<double> prices;
             vector<int64_t> tick_ranges;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-            for (const auto &swap : pool_swaps)
-            {
-                if (swap.timestamp >= current_window_start && swap.timestamp < window_end)
-                {
-                    metrics.num_swaps++;
-                    metrics.total_volume_token0 += abs(swap.amount0);
-                    metrics.total_volume_token1 += abs(swap.amount1);
-                    metrics.volume_in_token0 += swap.amount0_in;
-                    metrics.volume_out_token0 += swap.amount0_out;
-                    metrics.volume_in_token1 += swap.amount1_in;
-                    metrics.volume_out_token1 += swap.amount1_out;
-
-                    double price = calculate_price(swap.amount1, swap.amount0);
-                    if (price > 0)
-                    {
-=======
             
             // Process swaps in this window
             for (const auto& swap : pool_swaps) {
@@ -694,7 +445,6 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
                     
                     double price = calculate_price(swap.amount1, swap.amount0);
                     if (price > 0 && isfinite(price)) {  // Validate price
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                         prices.push_back(price);
 
                         if (metrics.open_price == 0.0)
@@ -707,18 +457,10 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
                     }
                 }
             }
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-            for (const auto &event : pool_liq_events)
-            {
-                if (event.timestamp >= current_window_start && event.timestamp < window_end)
-                {
-=======
             
             // Process liquidity events in this window
             for (const auto& event : pool_liq_events) {
                 if (event.timestamp >= current_window_start && event.timestamp < window_end) {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                     metrics.num_liquidity_events++;
 
                     if (event.event_type == "mint" || event.event_display_type == "Mint")
@@ -747,14 +489,6 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
                     }
                 }
             }
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-            if (!prices.empty())
-            {
-                double sum_prices = 0.0;
-                for (double p : prices)
-                    sum_prices += p;
-=======
             
             // Calculate derived price metrics
             if (!prices.empty()) {
@@ -762,58 +496,33 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
                 for (double p : prices) {
                     if (isfinite(p)) sum_prices += p;
                 }
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                 metrics.mean_price = sum_prices / prices.size();
 
                 metrics.median_price = calculate_median(prices);
                 metrics.price_volatility = calculate_volatility(prices);
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-                if (metrics.open_price > 1e-18)
-                {
-                    metrics.log_returns = log(metrics.close_price / metrics.open_price);
-=======
                 
                 if (metrics.open_price > 1e-18 && metrics.close_price > 0) {
                     double log_return = log(metrics.close_price / metrics.open_price);
                     if (isfinite(log_return)) {
                         metrics.log_returns = log_return;
                     }
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                 }
 
                 metrics.price_range = metrics.high_price - metrics.low_price;
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-            }
-            else
-            {
-                metrics.low_price = 0.0;
-            }
-
-            if (!tick_ranges.empty())
-            {
-=======
             } else {
                 metrics.low_price = 0.0;  // Reset if no prices
             }
             
             // Calculate average tick range
             if (!tick_ranges.empty()) {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                 double sum_ranges = 0.0;
                 for (int64_t r : tick_ranges)
                     sum_ranges += r;
                 metrics.tick_range_avg = sum_ranges / tick_ranges.size();
             }
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-
-            if (metrics.num_liquidity_events == 0)
-            {
-=======
             
             // Reset tick bounds if no liquidity events
             if (metrics.num_liquidity_events == 0) {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
                 metrics.min_tick_lower = 0;
                 metrics.max_tick_upper = 0;
             }
@@ -987,20 +696,6 @@ int main(int argc, char *argv[])
     string liquidity_file = "liquidity.csv";
     string output_file = "aggregated_metrics.csv";
     string summary_file = "pool_summary.csv";
-<<<<<<< HEAD:preprocess_data/uniswap_preprocess.cpp
-    uint64_t window_size_seconds = 3600;
-
-    if (argc > 1)
-        swaps_file = argv[1];
-    if (argc > 2)
-        liquidity_file = argv[2];
-    if (argc > 3)
-        output_file = argv[3];
-    if (argc > 4)
-    {
-        try
-        {
-=======
     uint64_t window_size_seconds = 900;
     
     if (argc > 1) swaps_file = argv[1];
@@ -1008,7 +703,6 @@ int main(int argc, char *argv[])
     if (argc > 3) output_file = argv[3];
     if (argc > 4) {
         try {
->>>>>>> 63ee7ed816b39d13986d84ec473bb891545b53d0:preprocess_data/preprocess_data.cpp
             window_size_seconds = stoull(argv[4]);
         }
         catch (...)
