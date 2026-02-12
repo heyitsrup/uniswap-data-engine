@@ -7,8 +7,6 @@
 
 vector<SwapEvent> load_swaps(const string& filename) {
     vector<SwapEvent> swaps;
-    swaps.reserve(2000);
-    
     ifstream file(filename);
     
     if (!file.is_open()) {
