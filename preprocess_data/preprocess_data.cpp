@@ -11,23 +11,201 @@
 #include <limits>
 #include <cstdint>
 
+#include "swap_event.h" 
+#include "liquidity_event.h"
+#include "pool_metrics.h"
+
 using namespace std;
 
 // ============================================================================
-// DATA STRUCTURES
+// UTILITY FUNCTIONS
 // ============================================================================
 
-#include "swap_event.h"
+#include <cstdint>
+#include <vector>
+#include <iostream>
+#include <cmath>
+#include <string>
+#include <sstream>
 
-#include "liquidity_event.h"
+using namespace std;
 
-#include "pool_metrics.h"
+uint64_t parse_timestamp(const string& ts_str) {
+    if (ts_str.empty()) return 0;
+    try {
+        return stoull(ts_str);
+    } catch (...) {
+        return 0;
+    }
+}
+
+int64_t parse_int64(const string& s) {
+    if (s.empty()) return 0;
+    try {
+        return stoll(s);
+    } catch (...) {
+        return 0;
+    }
+}
+
+double safe_stod(const string& s) {
+    if (s.empty()) return 0.0;
+
+    try {
+        double v = stod(s);
+        if (!isfinite(v)) return 0.0;
+        return v;
+    } catch (...) {
+        return 0.0;
+    }
+}
+
+string trim(const string& str) {
+    if (str.empty()) return "";
+    
+    size_t first = str.find_first_not_of(" \t\r\n\"");
+    if (first == string::npos) return "";
+    
+    size_t last = str.find_last_not_of(" \t\r\n\"");
+    return str.substr(first, last - first + 1);
+}
+
+// COMPLETELY REWRITTEN - SAFER CSV PARSER
+vector<string> split_csv_line(const string& line) {
+    vector<string> result;
+    
+    if (line.empty()) {
+        return result;
+    }
+    
+    // Use stringstream approach - much safer
+    stringstream ss(line);
+    string field;
+    
+    while (getline(ss, field, ',')) {
+        result.push_back(trim(field));
+    }
+    
+    return result;
+}
+
+string create_pool_id(const string& token0, const string& token1) {
+    // Validate inputs
+    if (token0.empty() || token1.empty()) {
+        return "INVALID_POOL";
+    }
+    
+    // Create pool ID with validation
+    string result;
+    result.reserve(token0.length() + token1.length() + 1);
+    result = token0;
+    result += "_";
+    result += token1;
+    return result;
+}
 
 // ============================================================================
-// DATA LOADING
+// LOADING AND PARSING
 // ============================================================================
 
-#include "load_events.cpp"
+vector<SwapEvent> load_swaps(const string& filename) {
+    vector<SwapEvent> swaps;
+    swaps.reserve(2000);
+    
+    ifstream file(filename);
+    
+    string line;
+    getline(file, line);  // Skip header
+    
+    int line_num = 1;
+    while (getline(file, line)) {
+        line_num++;
+        if (line.empty()) continue;
+        
+        auto fields = split_csv_line(line);
+        
+        if (fields.size() != 11) {
+            cerr << "Bad swap row at line " << line_num
+                << " (fields=" << fields.size() << ")\n";
+            continue;
+        }
+        
+        SwapEvent swap;
+        try {
+            swap.timestamp = parse_timestamp(fields[0]);
+            swap.block_number = parse_int64(fields[1]);
+            swap.transaction_hash = fields[2];
+            swap.log_index = parse_int64(fields[3]);
+            swap.event_type = fields[4];
+            swap.event_display_type = fields[5];
+            swap.maker = fields[6];
+            swap.token0_address = fields[7];
+            swap.token1_address = fields[8];
+            swap.amount0 = safe_stod(fields[9]);
+            swap.amount1 = safe_stod(fields[10]);
+            swap.pool_id = create_pool_id(swap.token0_address, swap.token1_address);
+        } catch (const exception& e) {
+            cerr << "Exception at line " << line_num << ": " << e.what() << endl;
+            continue;
+        }
+        
+        swaps.push_back(swap);
+    }
+    
+    file.close();
+    cout << "Loaded " << swaps.size() << " swap events from " << filename << endl;
+    return swaps;
+}
+
+vector<LiquidityEvent> load_liquidity_events(const string& filename) {
+    vector<LiquidityEvent> events;
+    ifstream file(filename);
+    
+    if (!file.is_open()) {
+        cerr << "Error: Cannot open liquidity file: " << filename << endl;
+        return events;
+    }
+    
+    string line;
+    getline(file, line);  // Skip header
+    
+    int line_num = 1;
+    while (getline(file, line)) {
+        line_num++;
+        if (line.empty()) continue;
+        
+        auto fields = split_csv_line(line);
+        if (fields.size() != 15) {
+            cerr << "Bad liquidity row at line " << line_num
+                << " (fields=" << fields.size() << ")\n";
+            continue;
+        }
+        
+        LiquidityEvent event;
+        event.timestamp = parse_timestamp(fields[0]);
+        event.block_number = parse_int64(fields[1]);
+        event.transaction_hash = fields[2];
+        event.log_index = parse_int64(fields[3]);
+        event.event_type = fields[4];
+        event.event_display_type = fields[5];
+        event.maker = fields[6];
+        event.token0_address = fields[7];
+        event.token1_address = fields[8];
+        event.amount0 = safe_stod(fields[9]);
+        event.amount1 = safe_stod(fields[10]);
+        event.amount0_shifted = safe_stod(fields[11]);
+        event.amount1_shifted = safe_stod(fields[12]);
+        event.tick_lower = parse_int64(fields[13]);
+        event.tick_upper = parse_int64(fields[14]);
+        event.pool_id = create_pool_id(event.token0_address, event.token1_address);
+        
+        events.push_back(event);
+    }
+    
+    file.close();
+    cout << "Loaded " << events.size() << " liquidity events from " << filename << endl;
+    return events;
+}
 
 // ============================================================================
 // METRIC COMPUTATION
@@ -227,10 +405,6 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
                     metrics.num_swaps++;
                     metrics.total_volume_token0 += abs(swap.amount0);
                     metrics.total_volume_token1 += abs(swap.amount1);
-                    metrics.volume_in_token0 += swap.amount0_in;
-                    metrics.volume_out_token0 += swap.amount0_out;
-                    metrics.volume_in_token1 += swap.amount1_in;
-                    metrics.volume_out_token1 += swap.amount1_out;
                     
                     double price = calculate_price(swap.amount1, swap.amount0);
                     if (price > 0 && isfinite(price)) {  // Validate price
@@ -316,11 +490,7 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
             // Advance to next window
             current_window_start = window_end;
             
-            // Safety check: prevent infinite loop
-            if (window_end <= current_window_start) {
-                cerr << "    Error: Window advancement failed (overflow?), breaking" << endl;
-                break;
-            }
+            // REMOVED THE FAULTY OVERFLOW CHECK - the loop conditions already handle termination
         }
         
         if (iteration_count >= MAX_ITERATIONS) {
@@ -473,7 +643,7 @@ int main(int argc, char* argv[]) {
     string liquidity_file = "liquidity.csv";
     string output_file = "aggregated_metrics.csv";
     string summary_file = "pool_summary.csv";
-    uint64_t window_size_seconds = 3600;
+    uint64_t window_size_seconds = 900;
     
     if (argc > 1) swaps_file = argv[1];
     if (argc > 2) liquidity_file = argv[2];
@@ -501,7 +671,9 @@ int main(int argc, char* argv[]) {
     cout << "  Window size: " << window_size_seconds << " seconds" << endl;
     
     cout << "\n[1/4] Loading data..." << endl;
+    // cout << "flag" << endl;
     vector<SwapEvent> swaps = load_swaps(swaps_file);
+    cout << "flag2" << endl;
     vector<LiquidityEvent> liquidity_events = load_liquidity_events(liquidity_file);
     
     if (swaps.empty() && liquidity_events.empty()) {

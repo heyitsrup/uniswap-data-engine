@@ -12,7 +12,7 @@ NC='\033[0m' # No Color
 # Configuration
 RAW_DATA_DIR="../raw_data"
 OUTPUT_DIR="../processed_data"
-WINDOW_SIZE=3600  # 60 min default
+WINDOW_SIZE=900  # 60 min default
 
 # Pool names
 POOLS=(
@@ -24,7 +24,7 @@ POOLS=(
 
 if [ ! -f "preprocess_data" ]; then
     echo -e "${YELLOW}Preprocessor not found. Compiling...${NC}"
-    g++ -std=c++17 -O3 -Wall -Wextra -o preprocess_data preprocess_data.cpp
+    g++ -std=c++17 -g -O0 -Wall -Wextra -o preprocess_data preprocess_data.cpp
     
     if [ $? -ne 0 ]; then
         echo -e "${RED}Error: Compilation failed!${NC}"
