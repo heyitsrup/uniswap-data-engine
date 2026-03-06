@@ -206,9 +206,13 @@ class AMMEnvironment(gym.Env):
         self.data["volume"] = (raw_volume / 1e18) * price_usd
 
         # ------------------------------------------------------------------
-        # 3. Reserves: raw net liquidity → USD equivalents
-        #    token0 (ETH): divide by 1e18, multiply by price_usd
-        #    token1 (USDT): divide by 1e6
+        # 3. Reserves and total pool liquidity
+        #
+        #    reserve0/reserve1: net liquidity per window (used in state)
+        #    total_pool_liquidity_usd: cumulative gross pool size in USD,
+        #      derived from total_liquidity_added columns which represent
+        #      all LP deposits ever made (a better denominator for fee share
+        #      than the net per-window change).
         # ------------------------------------------------------------------
         self.data["reserve0"] = (
             self.data["net_liquidity_token0"].abs() / 1e18 * price_usd
@@ -216,6 +220,24 @@ class AMMEnvironment(gym.Env):
         self.data["reserve1"] = (
             self.data["net_liquidity_token1"].abs() / 1e6
         )
+
+        # Gross pool liquidity: token0 side (ETH) + token1 side (USDT) in USD.
+        # total_liquidity_added_token0 is in Wei; token1 is in USDT raw units.
+        # We take the cumulative maximum so the denominator never shrinks below
+        # the largest observed pool size, giving a stable, conservative share.
+        gross0_usd = (
+            pd.to_numeric(self.data["total_liquidity_added_token0"], errors="coerce")
+            .fillna(0) / 1e18 * price_usd
+        )
+        gross1_usd = (
+            pd.to_numeric(self.data["total_liquidity_added_token1"], errors="coerce")
+            .fillna(0) / 1e6
+        )
+        gross_total = (gross0_usd + gross1_usd).replace(0, np.nan)
+        # Forward-fill then use cumulative max so the denominator is always
+        # at least as large as the biggest pool size seen so far.
+        gross_total = gross_total.ffill().bfill().fillna(1.0)
+        self.data["total_pool_liquidity_usd"] = gross_total.cummax()
 
         # ------------------------------------------------------------------
         # 4. Rolling / momentum features
@@ -251,27 +273,33 @@ class AMMEnvironment(gym.Env):
         self.data = self.data.bfill().fillna(0)
 
     def _calculate_state_dimension(self) -> int:
-        """Calculate the dimension of the state vector."""
+        """
+        Calculate the dimension of the state vector.
+
+        Must exactly match the number of elements appended by _get_state().
+
+        Per-pool features (from feature_cols in _get_state):
+          reserve0, reserve1, reserve_ratio,
+          price, price_change_1, price_change_5, price_change_20,
+          volume, volume_ma_5, volume_ma_20,
+          volatility_5, volatility_20                              -> 12
+
+        Per-pool agent position features:
+          liquidity, position_pct, duration, unrealized_pnl        ->  4
+                                                               total 16
+
+        Global features:
+          available_capital, total_portfolio_value,
+          timestep_in_episode, capital_utilization                 ->  4
+        """
         dim_per_pool = (
-            2  # reserve0, reserve1
-            + 1  # reserve_ratio
-            + 1  # current price
-            + 3  # price_change_1, price_change_5, price_change_20
-            + 3  # volume, volume_ma_5, volume_ma_20
-            + 2  # volatility_5, volatility_20
-            + 4  # agent position: liquidity, percentage, duration, unrealized_pnl
-            + 1  # fee_tier
+            12  # pool market features (matches feature_cols in _get_state)
+            + 4  # agent position: liquidity, position_pct, duration, unrealized_pnl
         )
 
         base_dim = dim_per_pool * self.num_pools
 
-        # Add global features
-        global_features = (
-            1  # available_capital
-            + 1  # total_portfolio_value
-            + 1  # timestep_in_episode
-            + 1  # capital_utilization
-        )
+        global_features = 4  # available_capital, total_value, timestep, utilization
 
         return base_dim + global_features
 
@@ -508,8 +536,9 @@ class AMMEnvironment(gym.Env):
             if amount_to_add > self.available_capital:
                 amount_to_add = self.available_capital
 
-            # Deduct transaction cost
-            amount_to_add -= self.transaction_cost
+            # Deduct percentage transaction cost (e.g. 0.003 = 0.3%)
+            tx_cost = amount_to_add * self.transaction_cost
+            amount_to_add -= tx_cost
 
             if amount_to_add <= 0:
                 return False
@@ -535,7 +564,7 @@ class AMMEnvironment(gym.Env):
                 self.positions[pool_idx]["entry_price"] = new_entry
 
             self.positions[pool_idx]["liquidity"] += amount_to_add
-            self.available_capital -= amount_to_add + self.transaction_cost
+            self.available_capital -= amount_to_add + tx_cost
 
             return True
 
@@ -563,13 +592,10 @@ class AMMEnvironment(gym.Env):
                 amount_to_remove / (current_liquidity + 1e-8)
             )
 
-            # Only deduct transaction cost when the returned value can cover it.
+            # Only deduct percentage transaction cost from value returned.
             # This prevents the agent bleeding capital on tiny/zero-value removes.
-            if value_returned >= self.transaction_cost:
-                self.available_capital += value_returned - self.transaction_cost
-            else:
-                # Return whatever value exists; do not charge more than received
-                self.available_capital += max(value_returned, 0.0)
+            tx_cost = value_returned * self.transaction_cost
+            self.available_capital += max(value_returned - tx_cost, 0.0)
 
             # Reset entry if fully closed
             if self.positions[pool_idx]["liquidity"] < 1e-6:
@@ -590,28 +616,28 @@ class AMMEnvironment(gym.Env):
         All quantities are in USD (after unit conversion in
         ``_calculate_derived_features``).
 
-          agent_share = agent_liquidity_usd
-                        / (pool_reserve0_usd + pool_reserve1_usd)
+          agent_share = agent_liquidity_usd / total_pool_liquidity_usd
 
           fees = volume_usd * fee_tier * agent_share
 
-        ``agent_share`` is clamped to [0, 1] to guard against edge cases
-        where the USD-scaled reserves are very small.
+        ``total_pool_liquidity_usd`` is the cumulative gross pool size
+        derived from total_liquidity_added columns, giving a realistic
+        denominator that reflects the full pool rather than just the
+        net per-window liquidity change.
+
+        ``agent_share`` is clamped to [0, 1] as a safety guard.
         """
         total_fees = 0.0
 
         row = self.data.iloc[data_idx]
         volume_usd = row["volume"]
-
-        # Pool liquidity denominator: sum of both sides in USD
-        pool_liquidity_usd = row["reserve0"] + row["reserve1"]
+        pool_liquidity_usd = row["total_pool_liquidity_usd"]
 
         for pool_idx in range(self.num_pools):
             if self.positions[pool_idx]["liquidity"] > 0 and pool_liquidity_usd > 0:
-                # Agent share: USD position relative to total pool liquidity
                 agent_share = min(
                     self.positions[pool_idx]["liquidity"] / pool_liquidity_usd,
-                    1.0,   # cap: agent cannot own more than 100 % of pool
+                    1.0,
                 )
                 fees = volume_usd * self.fee_tier * agent_share
 
@@ -801,6 +827,14 @@ class AMMEnvironment(gym.Env):
                     pool_features[i] = (pool_features[i] - mean) / std if std > 0 else 0
 
             state_components.extend(pool_features)
+
+            # Agent position features (4 values, matching _calculate_state_dimension)
+            state_components.extend([
+                liquidity / self.initial_capital,   # normalised position size
+                position_percentage,                # fraction of initial capital
+                duration / self.max_episode_steps,  # normalised hold duration
+                unrealized_pnl / self.initial_capital,  # normalised P&L
+            ])
 
         # Global features
         total_value = self._calculate_total_value()
