@@ -1,0 +1,31 @@
+\section{Reinforcement Learning}
+% \begin{itemize}
+%     \item Markov Decision Process formulation
+%     \item Value-based vs. policy-based methods, and why value-based suits discrete allocation actions
+% \end{itemize}
+
+Reinforcement Learning (RL) is a computational approach in which an \textit{agent} learns a policy by interacting with an environment and receiving numerical reward signals \ref{fig:rl_diagram}, maximising the expected cumulative discounted return, $ G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1} $. \cite{sutton_2014}
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.5\linewidth]{FYP Dissertation//figures/Reinforcement Learning.jpg}
+    \caption{At each discrete time step, the agent observes a state $S_t$, selects action $A_t$ according to its current policy $\pi$, receives a reward signal $R_t$ and transitions to a new state $S_{t+1}$.\protect\cite{sutton_2014}}
+    \label{fig:rl_diagram}
+\end{figure}
+
+The environment is formally modelled as a Markov Decision Process (MDP), defined by a tuple $ (S, A, P, R, \gamma) $ where the Markov property requires that the next state depends only on the current state and action. RL algorithms are broadly categorised into value-based, which learn an action-value function $Q(s, a)$ and derive the policy implicitly, and policy-based methods such as PPO, which directly parameterise the policy, making them suited to continuous action spaces where enumerating Q-values is intractable. The liquidity allocation problem formulated in this project uses a \textit{discrete action space}: a finite set of allocation decisions across a fixed pool universe, making value-based methods a natural fit.
+
+\subsection{Deep Q Network}
+% \begin{itemize}
+%     \item Q-learning and the Bellman equation
+%     \item Neural network as Q-function approximator
+%     \item Experience replay and target networks — why both are necessary for stability
+% \end{itemize}
+
+Q-learning is a model-free RL algorithm that learns an optimal action-value function $ Q(s, a) $ by iteratively applying the Bellman equation:
+$$ Q(s, a) \leftarrow Q(s, a) + \alpha \left[ r + \gamma \max_{a'} Q(s', a') - Q(s, a) \right]$$ 
+where r is the immediate reward, $\gamma$ is the discount rate controlling the weight placed on future rewards, and $\alpha$ is the learning rate. The term $ \left[r + \gamma \max_{a'} Q(s', a') \right]$ is the \textit{Bellman target}: the estimated value of the current state-action pair given the best available next action. \cite{watkins_1992}
+
+Deep Q Network (DQN) extends this by replacing the tabular Q-function with a deep neural network parametrised by weights $\theta$, such that $ Q(s, a; \theta) \approx Q^*(s, a)$. The network estimates Q-value for each possible action, trained by minimising the MSE between the network's current estimates and the Bellman targets. This approximation allows Q-learning to generalise across unseen states, making it applicable to the high-dimensional state spaces characteristic of real financial data \cite{mnih_2015}.
+
+However, consecutive training samples drawn from sequential experience are strongly correlated, violating the independence assumptions of stochastic gradient descent. Experience replay resolves this by storing transitions in a fixed-size buffer and sampling mini-batches uniformly at random, decorrelating the training distribution. Separately, the Bellman target depends on the same network being updated, producing a feedback loop that destabilises training. A target network (a periodically updated copy of the main network used exclusively for computing targets) breaks this dependency \cite{mnih_2015}. Both mechanisms are necessary for stable convergence \cite{vanhasselt_2015}.

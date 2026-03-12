@@ -1,0 +1,11 @@
+\subsection{Objectives}
+During the completion of this project, I have the following measurable objectives:
+\begin{enumerate}
+    \item Successfully ingest $\geq$500,000 records of historical swaps and liquidity events across multiple Uniswap V3 pools via the Codex.io API, with full pagination and error handling.
+    \item Process ingested data through the C++ engine, computing tick-level metrics including price, volatility, trading volume, and liquidity depth.
+    \item Produce time-aligned, windowed datasets with $<$2\% missing or unusable values, suitable for sequential model training without lookahead bias.
+    \item Design a Gymnasium RL training environment in Python that consumes engine output and achieves $\geq$80\% unit test success.
+    \item Develop a Deep Q-Network agent that converges within $\leq$500,000 training steps, evidenced by loss stabilisation and reward variance reduction across episodes.
+    \item Train and evaluate the agent, targeting $\geq$15\% higher cumulative return and $\geq$10\% reduction in impermanent loss relative to baseline strategies.  
+    \item Demonstrate practical insights via performance visualisations covering both engine throughput and agent allocation behaviour.
+\end{enumerate}

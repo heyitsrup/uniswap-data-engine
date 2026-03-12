@@ -1,0 +1,48 @@
+\chapter{Mathematical Appendix}
+
+\section{CFMM Formal Definition} \label{appendix:cfmm}
+Following \cite{angeris_2020}, a Constant Function Market Maker (CFMM) is defined by its \textit{trading function}: 
+$$\varphi: R_{+}^{n} \times R_{+}^{n} \times R_{+}^{n} \rightarrow R $$ 
+and its \textit{reserves}: 
+$$R \in R_{+}^{n}$$ 
+where $R_i$ specifies how much of token $i$ the contract holds.
+
+The key rule is simple: a trade $(\Delta, \Lambda)$, where $\Delta$ is the input vector (tokens deposited) and $\Lambda$ is the output vector (tokens withdrawn), is only valid when the trading function is kept constant: 
+$$\varphi(R,\Delta,\Lambda) = \varphi(R,0,0)$$ 
+The reserves then update as $R \leftarrow R + \Delta - \Lambda $. This invariant is the formal expression of how the bonding curve must remain unchanged after every swap. 
+
+For Uniswap, we must account for the percentage fee $(1-\gamma)$ and hence we obtain an updated trading function: 
+$$\varphi(R,\Delta,\Lambda) = (R_x + \gamma\Delta_x)(R_y - \Lambda_y)$$ 
+which recovers the constant product formula $xy = k$ in the feeless case.
+
+\section{Spot Price Derivation} \label{appendix:spot_price}
+The spot price is defined as the negated ratio of the gradient of the trading function with respect to reserves \cite{angeris_2020}:
+$$P = -\frac{\nabla_x \varphi}{\nabla_y \varphi}$$
+For the constant product formula, $\nabla_x \varphi = y$ and $\nabla_y \varphi = x$, which yields:
+$$P = \frac{y}{x}$$
+confirming that spot price is entirely determined by the current reserve ratio.
+
+\section{Liquidity Provider Fee Derivation} \label{appendix:fees}
+In Uniswap V3, liquidity is concentrated across discrete tick ranges. The total active liquidity $L$ at any point is the sum of all LP positions whose range $[P_a, P_b]$ contains the current price $P_t$: 
+$$L = \sum_{j} l_j \cdot \mathbf{1}[P_a^j \leq P_t \leq P_b^j]$$
+
+For a swap of input amount $\Delta x$ through a pool with fee tier $\phi$, the fee charged is: 
+$$F = \Delta x \cdot \phi$$
+This fee is distributed to active LPs proportionally to their liquidity share. The fee accrued to LP $i$ is:
+
+$$Lf_i = F \cdot \frac{l_i}{L} = \Delta x \cdot \phi \cdot \frac{l_i}{L}$$
+In practice, Uniswap V3 tracks fee growth per unit of liquidity using global accumulators $ 
+fg$ that increment with each swap:
+$$fg \leftarrow fg + \frac{F}{L}$$
+An LP's claimable fees are then computed as the difference in the accumulator between position entry and the current state, multiplied by their liquidity $l_i$. This mechanism ensures fees are allocated correctly even as liquidity enters and exits the pool between swaps.
+
+\section{Impermanent Loss Derivation} \label{appendix:il}
+Consider an LP depositing tokens $x_0$ and $y_0$ into a pool at price $P_0 = y_0 / x_0$, such that the initial portfolio value is:
+$$V_{\text{hold}} = x_0 P_t + y_0$$
+at some later price $P_t$. The constant product invariant requires $x \cdot y = k = x_0 y_0$, and the pool price at time $t$ satisfies $P_t = y/x$. Solving simultaneously:
+$$x_t = \sqrt{\frac{k}{P_t}} = x_0 \sqrt{\frac{P_0}{P_t}}, \qquad y_t = \sqrt{k P_t} = y_0 \sqrt{\frac{P_t}{P_0}}$$
+The value of the LP position at time $t$ is:
+$$V_{\text{LP}} = x_t P_t + y_t = 2y_0\sqrt{\frac{P_t}{P_0}} = 2\sqrt{k P_t}$$
+Letting $r = P_t / P_0$, impermanent loss is defined as the ratio of LP value to hold value, minus one:
+$$IL(r) = \frac{V_{\text{LP}}}{V_{\text{hold}}} - 1 = \frac{2\sqrt{r}}{1 + r} - 1$$
+This expression is always $\leq$ 0, with equality only at $r = 1$. The loss is symmetric in log-price: a price halving and a price doubling produce equal magnitude IL. For $r = 2$, $IL \approx -0.057$ (5.7\%); for $r = 4$,$IL \approx -0.200$ (20\%) \cite{aigner_2021}.
