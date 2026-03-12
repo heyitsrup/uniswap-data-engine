@@ -1,0 +1,5 @@
+\section{RL Agent using DQN}
+
+A Deep Q-Network is selected on the basis that value-based methods are well-suited to the discrete action space of the allocation problem and offer stable, well-understood training dynamics. While algorithms such as PPO or SAC handle continuous actions natively, their additional complexity is not warranted for a system whose primary purpose is feature validation rather than policy optimisation.
+
+Experience replay addresses the temporal autocorrelation inherent in sequentially collected AMM data. Consecutive timesteps exhibit strong dependencies — prices, volumes, and liquidity depths evolve smoothly — and training directly on this correlated sequence would bias gradient updates. Sampling uniformly from a replay buffer decorrelates the training distribution, producing more stable convergence. A target network with periodic weight updates additionally reduces Q-value regression instability.

@@ -1,0 +1,13 @@
+% $Id: chapter1.tex 1790 2010-09-28 16:46:40Z jabriffa $
+
+\chapter{Introduction}
+
+Decentralised finance (DeFi) has fundamentally altered how financial markets operate, enabling direct trading of digital assets without centralised intermediaries. At the heart of DeFi are Automated Market Makers (AMMs), protocols that replace traditional order books with liquidity pools governed by algorithmic pricing rules. Uniswap V3 introduced \textbf{concentrated liquidity} \cite{adams_2021}, allowing liquidity providers (LPs) to allocate capital within specific price ranges, creating a complex decision space: LPs must continuously decide \textit{where}, \textit{when}, and \textit{how much} liquidity to deploy to maximise fee revenue while minimising impermanent loss.
+
+This is a non-trivial optimisation problem. The optimal allocation strategy depends on a set of constantly evolving signals: pool reserves, trading volume, price volatility, and the behaviour of other LPs. Yet, raw on-chain data is not directly suitable for this purpose. Blockchain event logs are irregularly spaced and noisy; transforming them into a coherent and time-aligned representation demands tick-level metric computation, per-pool feature aggregation, and attentive windowing to preserve temporal integrity. The solution to this data engineering problem is the primary contribution of this project.
+
+A high-performance on-chain data engine was developed in C++, responsible for ingesting raw historical swap and liquidity data, computing per-pool metrics and outputting time-aligned datasets. The quality of this engine's output is then validated through a Deep Q-Network (DQN) agent trained within a purpose-built Gymnasium simulation environment to optimise liquidity allocation. Agent performance relative to baseline strategies serve as empirical evidence that training data quality determines the ceiling for any downstream AI application.
+
+\input{chapters/chapter1/project_goals}
+
+\input{chapters/chapter1/project_limitations}

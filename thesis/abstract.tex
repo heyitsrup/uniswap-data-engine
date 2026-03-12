@@ -1,0 +1,5 @@
+% $Id: abstract.tex 1789 2010-09-28 16:30:23Z jabriffa $
+
+\chapter*{Abstract}
+
+This project investigates the design and implementation of a high-performance data engine to support improved liquidity allocation returns in automated market maker environments. Historical trading data spanning multiple token pools of the Uniswap protocol on the Ethereum blockchain was ingested via the Codex.io API and processed through a C++ engine responsible for tick-level metric computation, per-pool feature engineering, and time-aligned windowing across block intervals. The resulting datasets were fed into a Gymnasium-based reinforcement learning environment in which a Deep Q-Network agent was trained to allocate liquidity dynamically across pools. Engine output quality is evaluated through agent training convergence, reward stability across episodes, and downstream performance, targeting $\geq$ 15\% higher cumulative return and $\geq$ 10\% reduction in impermanent loss when compared to static allocation, equal weight, and hold baseline strategies.

@@ -1,0 +1,31 @@
+\section{Data Extraction}
+
+The effectiveness of RL agents in DeFi applications is predicated on the quality and availability of comprehensive, high-fidelity historical data. This section outlines the methodology employed for extracting swap (mint/burn) and liquidity event data from a selection of Uniswap V3 token pools. This provides a robust foundation for the remainder of the project.
+
+\subsection{Data Requirements and Specifications}
+To ensure comprehensive coverage of diverse market conditions and sufficient statistical power for model training, the target dataset encompasses 500,000 historical records spanning three primary event categories: swap transactions, liquidity additions (mints), and liquidity removals (burns). These event types collectively capture the complete state evolution of an AMM liquidity pool, providing the agent with visibility into trading activity, liquidity dynamics, and price movements.
+
+For each event category, the minimum attributes are as follows:
+\begin{itemize}
+    \item Temporal metadata: Unix timestamps and Ethereum block numbers for precise event ordering and time-series reconstruction
+    \item Transaction identifiers: Cryptographic hashes and log indices for event verification and deduplication
+    \item Token pair information: Contract addresses and trading pair composition (e.g., USDC/ETH)
+    \item Quantitative metrics: Token amounts exchanged, liquidity deltas, and position range boundaries (tick values for concentrated liquidity)
+    \item Participant addresses: Wallet identifiers for transaction initiators and liquidity providers
+\end{itemize}
+
+It was attempted to incorporate third-party enriched data including USD valuations, but this proved to make aggregation and other preprocessing functions difficult.
+
+\subsection{Blockchain Indexing Service Selection}
+We evaluated the most popular and well-documented indexing methods across dimensions such as API latency and data completeness. While direct interaction with Ethereum nodes (via JSON-RPC) provides maximal control, this approach results in computational overhead.
+
+Investigation was performed for two prominent indexing solutions: The Graph ~\cite{graph_2026} and Codex (formerly Defined.fi) ~\cite{codex_2026}. The Graph represents a decentralized indexing protocol in which developers can deploy custom sub-graphs. This method provides a more flexible and robust approach for indexing logic as there is a built in financial incentive for data sources. However, this approach also requires signifiant infrastructure, navigating which proved to be not worth the effort.
+
+Conversely, Codex provided a more tried and tested approach, employing the use of pre-built GraphQL endpoints specifically optimized for decentralized finance (DeFi) protocols across 48+ blockchain networks. For our use case, Codex provides native support for Uniswap V3, and the free version was deemed acceptable for this project for the following reasons:
+\begin{itemize}
+\item Immediate and simple API availability meant implementation could be started and iterated upon without sub-graph deployment
+\item Standardised query interface for multiple types of DEX protocol facilitated potential extension for cross-protocol analysis
+\item Selective enriched data meant inclusion/exclusion of third-party computed fields was up to the discretion of the user
+\end{itemize}
+
+\subsection{API Architecture and Query Design}
