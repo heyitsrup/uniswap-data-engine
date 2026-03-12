@@ -1,4 +1,5 @@
 import os
+from dotenv import load_dotenv
 from extract_data import (
     CodexClient,
     DEXDataFetcher,
@@ -6,6 +7,7 @@ from extract_data import (
     COMMON_POOLS
 )
 
+load_dotenv()
 
 def main():
     api_key = os.getenv('CODEX_API_KEY')
@@ -17,11 +19,11 @@ def main():
     
     # Define multiple pools to extract
     pools_to_extract = [
-        ("WISE_ETH_030", 1000),
-        ("USDC_ETH_005", 1000),
-        ("ETH_USDT_030", 1000),
-        ("WBTC_ETH_005", 1000),
-        ("WBTC_USDC_030", 1000)
+        ("WISE_ETH_030", 10000),
+        ("USDC_ETH_005", 10000),
+        ("ETH_USDT_030", 10000),
+        ("WBTC_ETH_005", 10000),
+        ("WBTC_USDC_030", 10000)
     ]
     
     client = CodexClient(api_key)
