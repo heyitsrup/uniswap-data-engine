@@ -19,7 +19,7 @@
 \RequirePackage{graphicx}
 \RequirePackage{subfigure}
 \RequirePackage{hyperref}
-\RequirePackage{harvard}
+\RequirePackage[numbers]{natbib}
 \RequirePackage[centertags,reqno]{amsmath}
 
 % Fix for harvard package use with MikTeX and LyX

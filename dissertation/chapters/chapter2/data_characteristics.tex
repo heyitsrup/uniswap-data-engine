@@ -1,9 +1,16 @@
 \section{On-Chain Data Characteristics}
+\label{sec:onchain-characteristics}
 
-\begin{itemize}
-    \item Event-driven, irregular time series vs. conventional financial tick data
-    \item Relevant event types: swaps, mints, burns and what each encodes
-    \item Indexing layers vs. direct node access — trust, reproducibility, and completeness trade-offs
-    \item Lookahead bias in financial time series and why temporal alignment is non-trivial
-    \item Prior work on blockchain data processing and feature engineering for financial ML
-\end{itemize}
+\subsection{Event-Driven, Irregular Time Series}
+
+Unlike conventional financial data, which is typically sampled at regular intervals, on-chain AMM data is event-driven: a new data point only exists when a transaction is mined into a block. This produces an irregular time series where gaps between observations vary from seconds to minutes depending on trading activity, and where multiple events can be batched together within a single block. This is conceptually similar to high-frequency transaction data studied by Engle and Russell \cite{engle_1998}, who showed that the time between trades is itself an informative signal rather than noise to be discarded. In the Uniswap context, swap inter-arrival times reflect market activity intensity, and pipelines that aggregate over fixed calendar windows risk losing this information.
+
+A further distinction from traditional markets is that DEXs have no order book or bid-ask spread. Price is only observable at the moment a swap occurs and remains constant until the next one, meaning the price series is a step function driven entirely by trade events.
+
+\subsection{Lookahead Bias and Temporal Alignment}
+
+Lookahead bias occurs when a model is trained using information that would not have been available at the time a decision was made. In financial machine learning this is a well-known problem \cite{lopezDePrado_2018}, and it is especially easy to introduce when working with blockchain data. For example, a rolling volatility feature must only use swaps from blocks strictly before the prediction window, and any USD price conversion must use an oracle value from a block no later than the event being labelled. Block timestamps are also not strictly monotonic at fine granularity, so block number is a safer ordering primitive than wall-clock time. López de Prado \cite{lopezDePrado_2018} introduced purged cross-validation to address these issues, which removes training samples that overlap in time with the test set to prevent inflated performance estimates.
+
+\subsection{Prior Work on Blockchain Data Processing and Feature Engineering}
+
+Xiong et al. \cite{xiong_2023} produced one of the most thorough empirical studies of Uniswap V3, reconstructing LP position databases from raw event logs across hundreds of pools. Their work confirmed that most liquidity is supplied passively and that LPs frequently incur losses to informed traders, motivating the impermanent loss features used in this project. Palit et al. \cite{palit_2022} showed through shuffled event replay experiments that the ordering of events within a block materially affects LP outcomes, justifying the need to preserve event-level granularity in the data engine. Finally, Chen et al. \cite{chen_2024} demonstrated that on-chain features can improve financial ML model performance when correctly aligned in time, and applied sequential models to blockchain datasets in a way that is methodologically similar to the RL validation approach taken here.

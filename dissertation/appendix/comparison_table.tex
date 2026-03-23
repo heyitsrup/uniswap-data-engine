@@ -1,0 +1,142 @@
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.35}
+\scriptsize
+\sloppy
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{2.0cm}
+                  >{\raggedright\arraybackslash}p{1.4cm}
+                  >{\raggedright\arraybackslash}p{1.75cm}
+                  >{\raggedright\arraybackslash}p{1.75cm}
+                  >{\raggedright\arraybackslash}p{3.0cm}
+                  >{\raggedright\arraybackslash}p{3.0cm}}
+
+\caption{Summary comparison of related works reviewed in the literature.}
+\label{appendix:tab:related_works} \\
+
+\toprule
+\textbf{Work} &
+\textbf{Domain} &
+\textbf{Method} &
+\textbf{Data source} &
+\textbf{Key contribution} &
+\textbf{Limitation / gap} \\
+\midrule
+\endfirsthead
+
+\multicolumn{6}{l}{\small\textit{Table \thetable{} continued from previous page}} \\[4pt]
+\toprule
+\textbf{Work} &
+\textbf{Domain} &
+\textbf{Method} &
+\textbf{Data source} &
+\textbf{Key contribution} &
+\textbf{Limitation / gap} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{6}{r}{\small\textit{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+\cite{adams_2021} \newline
+\textit{Uniswap V3 whitepaper} &
+AMM design &
+Protocol spec &
+N/A --- theoretical &
+Introduces concentrated liquidity and discrete tick structure; defines fee tier mechanics and capital efficiency gains (up to 4000$\times$). &
+No empirical data analysis; no LP strategy evaluation. \\
+
+\midrule
+
+\cite{angeris_2020} \newline
+\textit{CFMM formalisation} &
+AMM theory &
+Mathematical &
+N/A --- theoretical &
+Formal CFMM framework: defines trading function, reserve invariants, and spot price as the gradient of the trading function. &
+No empirical validation; abstract model only. \\
+
+\midrule
+
+\cite{heimbach_2022} \newline
+\textit{Risks \& returns of V3 LPs} &
+LP analysis &
+Empirical / statistical &
+Uniswap V3 position data (higher-level, not raw event logs) &
+Demonstrates the fee income vs.\ impermanent loss trade-off; shows concentrated positions can yield negative net returns when price exits the active range. &
+Cross-sectional and descriptive; no tick-level state reconstruction; no dynamic strategy modelling. \\
+
+\midrule
+
+\cite{xiong_2023} \newline
+\textit{JIT liquidity attacks on V3} &
+LP behaviour &
+Empirical &
+Raw event logs across hundreds of V3 pools &
+Reconstructs LP position databases from event logs; confirms passive LPs frequently incur losses to informed traders. &
+Focused on JIT attack analysis; not designed for feature engineering or RL input. \\
+
+\midrule
+
+\cite{palit_2022} \newline
+\textit{Shuffled event replay on V3} &
+Data fidelity &
+Shuffled replay experiment &
+Uniswap V3 on-chain events &
+Shows that event ordering within a block materially affects LP outcomes, justifying event-level granularity in data processing pipelines. &
+Narrow focus; no downstream ML application. \\
+
+\midrule
+
+\cite{chen_2024} \newline
+\textit{FinML-Chain dataset} &
+Blockchain ML &
+Dataset construction; sequential ML &
+Blockchain event data (multi-chain) &
+Demonstrates that on-chain features improve financial ML performance when correctly time-aligned; applies sequential models to blockchain datasets. &
+Not specific to AMMs or LP optimisation; no RL validation. \\
+
+\midrule
+
+\cite{lim_2024} \newline
+\textit{Predictive AMM with DRL} &
+RL / AMM optimisation &
+Deep RL; simulation &
+Simulated / assumed price distributions &
+Augmented AMM with ML-driven dynamic liquidity concentration; reduces divergence loss vs.\ Uniswap V3 baseline in simulation. &
+Evaluated purely in simulation; no real on-chain data; ignores the discrete tick structure of Uniswap V3. \\
+
+\midrule
+
+\cite{zhang_2023} \newline
+\textit{Adaptive LP with DRL} &
+RL / AMM optimisation &
+Deep RL; LVR reward &
+Unclear --- tick-level liquidity source ambiguous &
+Incorporates Loss-Versus-Rebalancing (LVR) into RL reward alongside trading fees and gas costs; engages with tick structure in fee derivation formulas. &
+Unclear whether tick-level liquidity was reconstructed from raw logs; fee calculations may be approximate. \\
+
+\midrule
+
+\cite{xu_2025} \newline
+\textit{DRL for LP rebalancing} &
+RL / AMM optimisation &
+PPO; rolling window &
+Uniswap V3 (unspecified granularity) &
+Most directly comparable prior work; frames LP rebalancing as an MDP with rolling-window regime handling; reward incorporates fee income and LVR opportunity cost. &
+Omits liquidity utilisation and trade flow imbalance from state; benchmarks limited to passive heuristics. \\
+
+\midrule
+
+\cite{lopezDePrado_2018} \newline
+\textit{Advances in Financial ML} &
+Financial ML methodology &
+Purged cross-validation &
+N/A --- methodological &
+Introduces purged cross-validation to prevent lookahead bias; foundational reference for temporally sound feature alignment in financial ML. &
+Not DeFi-specific; general methodology text. \\
+
+\end{longtable}

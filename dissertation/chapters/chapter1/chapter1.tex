@@ -6,6 +6,13 @@ Decentralised finance (DeFi) has fundamentally altered how financial markets ope
 
 This is a non-trivial optimisation problem. The optimal allocation strategy depends on a set of constantly evolving signals: pool reserves, trading volume, price volatility, and the behaviour of other LPs. Yet, raw on-chain data is not directly suitable for this purpose. Blockchain event logs are irregularly spaced and noisy. Transforming them into a coherent, time-aligned representation demands three things: tick-level metric computation across hundreds of thousands of sequential records where ordering is absolute; full tick-level state maintenance across every mint and burn event rather than reading a single reserve value; and careful windowing that preserves chronological ordering without introducing lookahead bias.
 
+\begin{figure}
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/AMM Diagram.jpg}
+    \caption{How AMMs work }
+    \label{fig:amm-diagram}
+\end{figure}
+
 A high-performance on-chain data engine was developed in C++, responsible for ingesting raw historical swap and liquidity data, computing per-pool metrics and outputting time-aligned datasets. The quality of this engine's output is then validated through a Deep Q-Network (DQN) agent trained within a purpose-built Gymnasium simulation environment to optimise liquidity allocation. Agent performance relative to baseline strategies serves as empirical evidence that the engineered features carry sufficient decision-relevant signal for improved policy learning.
 
 A recurring limitation across prior approaches, detailed in Chapter 2, is that feature construction either simulates market data or derives state from price alone: the closest comparable work \cite{xu_2025}, explicitly omit liquidity utilisation and trade flow imbalance from their state representation. The raw event log - which contains the full information set available on-chain - has not been processed at tick resolution into a clean, time-aligned feature dataset, and the solution to this data engineering problem is the primary contribution of this project.
