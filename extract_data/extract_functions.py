@@ -2,97 +2,122 @@ import time
 from .fetch_functions import DEXDataFetcher
 from .write_functions import SwapCSVWriter, LiquidityEventCSVWriter
 
+
 class BulkExtractor:
-    """Extract large amounts of data with pagination"""
-    
+    """Extract data using timestamp range instead of record count"""
+
     def __init__(self, fetcher: DEXDataFetcher, rate_limit_delay: float = 0.5):
         self.fetcher = fetcher
         self.rate_limit_delay = rate_limit_delay
-    
-    def extract_swaps(self, target_records: int, output_file: str) -> int:
+
+    def extract_swaps(self, start_timestamp: int, output_file: str, end_timestamp: int = None) -> int:
         print(f"Starting swap extraction")
-        print(f"Target: {target_records:,} records")
-        
+        print(f"From timestamp: {start_timestamp}")
+        if end_timestamp:
+            print(f"To timestamp: {end_timestamp}")
+
         cursor = None
         total_extracted = 0
-        
-        with SwapCSVWriter(output_file) as writer:
-            while total_extracted < target_records:
-                print(f"Fetching batch... (Total: {total_extracted:,}/{target_records:,})")
-                
-                result = self.fetcher.fetch_swaps_events(limit=100, cursor=cursor)
-                
+
+        with SwapCSVWriter(output_file, pool_config=self.fetcher.pool_config) as writer:
+            while True:
+                print(f"Fetching batch... (Total: {total_extracted:,})")
+
+                result = self.fetcher.fetch_swaps_events(
+                    limit=100,
+                    cursor=cursor,
+                    start_timestamp=start_timestamp
+                )
+
                 if not result or 'data' not in result:
                     print(f"Failed to fetch data. Response: {result}")
                     break
-                
-                # Codex API returns data in getTokenEvents
+
                 events_data = result['data'].get('getTokenEvents', {})
                 items = events_data.get('items', [])
-                
+
                 if not items:
                     print("No more swaps available")
                     break
-                
-                # Write batch
+
+                # Optional: filter by end_timestamp
+                if end_timestamp:
+                    items = [i for i in items if i['timestamp'] <= end_timestamp]
+                    if not items:
+                        print("Reached end timestamp")
+                        break
+
                 writer.write_batch(items)
-                
-                # Count only swap events
-                swap_count = sum(1 for item in items if item.get('data', {}).get('type') == 'Swap')
+
+                swap_count = sum(
+                    1 for item in items
+                    if item.get('data', {}).get('type') == 'Swap'
+                )
                 total_extracted += swap_count
-                
+
                 cursor = events_data.get('cursor')
-                
+
                 if not cursor:
                     print("No more pages available")
                     break
-                
-                # Rate limiting
+
                 time.sleep(self.rate_limit_delay)
-        
+
         print(f"\nCompleted! Extracted {total_extracted:,} swap records to {output_file}")
         return total_extracted
-    
-    def extract_liquidity_events(self, target_records: int, output_file: str) -> int:
+
+    def extract_liquidity_events(self, start_timestamp: int, output_file: str, end_timestamp: int = None) -> int:
         print(f"Starting liquidity events extraction")
-        print(f"Target: {target_records:,} records")
-        
+        print(f"From timestamp: {start_timestamp}")
+        if end_timestamp:
+            print(f"To timestamp: {end_timestamp}")
+
         cursor = None
         total_extracted = 0
-        
-        with LiquidityEventCSVWriter(output_file) as writer:
-            while total_extracted < target_records:
-                print(f"Fetching batch... (Total: {total_extracted:,}/{target_records:,})")
-                
-                result = self.fetcher.fetch_liquidity_events(limit=100, cursor=cursor)
-                
+
+        with LiquidityEventCSVWriter(output_file, pool_config=self.fetcher.pool_config) as writer:
+            while True:
+                print(f"Fetching batch... (Total: {total_extracted:,})")
+
+                result = self.fetcher.fetch_liquidity_events(
+                    limit=100,
+                    cursor=cursor,
+                    start_timestamp=start_timestamp
+                )
+
                 if not result or 'data' not in result:
                     print(f"Failed to fetch data. Response: {result}")
                     break
-                
-                # Codex API returns data in getTokenEvents
+
                 events_data = result['data'].get('getTokenEvents', {})
                 items = events_data.get('items', [])
-                
+
                 if not items:
                     print("No more events available")
                     break
-                
-                # Write batch
+
+                # Optional: filter by end_timestamp
+                if end_timestamp:
+                    items = [i for i in items if i['timestamp'] <= end_timestamp]
+                    if not items:
+                        print("Reached end timestamp")
+                        break
+
                 writer.write_batch(items)
-                
-                # Count only Mint and Burn events
-                event_count = sum(1 for item in items if item.get('data', {}).get('type') in ['Mint', 'Burn'])
+
+                event_count = sum(
+                    1 for item in items
+                    if item.get('data', {}).get('type') in ['Mint', 'Burn']
+                )
                 total_extracted += event_count
-                
+
                 cursor = events_data.get('cursor')
-                
+
                 if not cursor:
                     print("No more pages available")
                     break
-                
-                # Rate limiting
+
                 time.sleep(self.rate_limit_delay)
-        
+
         print(f"\nCompleted! Extracted {total_extracted:,} liquidity events to {output_file}")
         return total_extracted

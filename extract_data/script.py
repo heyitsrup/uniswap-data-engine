@@ -19,16 +19,18 @@ def main():
     
     # Define multiple pools to extract
     pools_to_extract = [
-        ("WISE_ETH_030", 10000),
-        ("USDC_ETH_005", 10000),
-        ("ETH_USDT_030", 10000),
-        ("WBTC_ETH_005", 10000),
-        ("WBTC_USDC_030", 10000)
+        ("USDC_ETH_005"),
+        ("ETH_USDT_030"),
+        ("WBTC_ETH_005"),
+        ("WBTC_ETH_030"),
+        ("WBTC_cbBTC_001")
     ]
+
+    start_timestamp = 1609459200  # Jan 1, 2021
     
     client = CodexClient(api_key)
     
-    for pool_name, target_records in pools_to_extract:
+    for pool_name in pools_to_extract:
         print(f"\n{'=' * 60}")
         print(f"Extracting: {pool_name}")
         print('=' * 60)
@@ -50,7 +52,7 @@ def main():
         # Extract swaps
         swaps_file = f"raw_data/{pool_name}_swaps.csv"
         extractor.extract_swaps(
-            target_records=target_records,
+            start_timestamp=start_timestamp,
             output_file=swaps_file
         )
         print(f"Extracted swaps for pool: {pool_name}")
@@ -58,7 +60,7 @@ def main():
         # Extract liquidity events
         liquidity_file = f"raw_data/{pool_name}_liquidity.csv"
         extractor.extract_liquidity_events(
-            target_records=target_records,
+            start_timestamp=start_timestamp,
             output_file=liquidity_file
         )
         print(f"Extracted liquidity events for pool: {pool_name}")

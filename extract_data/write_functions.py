@@ -5,21 +5,26 @@ Handles writing data to CSV files with Codex response structure
 
 import csv
 from typing import List, Dict
+from decimal import Decimal, InvalidOperation
+
+from extract_data.config import PoolConfig
+
 class SwapCSVWriter:
     """Write swap data from Codex API to CSV files"""
 
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, pool_config: PoolConfig):
         self.filename = filename
+        self.pool_config = pool_config
+        self.dec0 = Decimal(10 ** pool_config.token0_decimals)
+        self.dec1 = Decimal(10 ** pool_config.token1_decimals)
         self.file = None
         self.writer = None
 
     def __enter__(self):
-        """Context manager entry"""
         self.file = open(self.filename, 'w', newline='', encoding='utf-8')
         self.writer = csv.writer(self.file)
 
-        # Write header
-        header = [
+        self.writer.writerow([
             "timestamp",
             "block_number",
             "transaction_hash",
@@ -31,34 +36,33 @@ class SwapCSVWriter:
             "token1_address",
             "amount0",
             "amount1",
-            # "amount0_in",
-            # "amount0_out",
-            # "amount1_in",
-            # "amount1_out",
-            # "amount_non_liquidity_token",
-            # "price_usd",
-            # "price_usd_total",
-            # "price_base_token",
-            # "price_base_token_total"
-        ]
+        ])
 
-        self.writer.writerow(header)
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        """Context manager exit"""
         if self.file:
             self.file.close()
 
+    def _safe_decimal(self, value: str) -> Decimal:
+        """Safely convert string to Decimal"""
+        try:
+            return Decimal(value)
+        except (InvalidOperation, TypeError):
+            return Decimal(0)
+
     def write_batch(self, events: List[Dict]):
         for event in events:
-            # Extract swap data from the nested structure
             data = event.get('data', {})
 
-            # Only process if it's a swap event
-            event_type = data.get('type')
-            if event_type != 'Swap':
+            if data.get('type') != 'Swap':
                 continue
+
+            amount0_raw = self._safe_decimal(data.get('amount0'))
+            amount1_raw = self._safe_decimal(data.get('amount1'))
+
+            amount0 = amount0_raw / self.dec0
+            amount1 = amount1_raw / self.dec1
 
             row = [
                 event.get('timestamp'),
@@ -70,17 +74,8 @@ class SwapCSVWriter:
                 event.get('maker'),
                 event.get('token0Address'),
                 event.get('token1Address'),
-                data.get('amount0'),
-                data.get('amount1'),
-                # data.get('amount0In'),
-                # data.get('amount0Out'),
-                # data.get('amount1In'),
-                # data.get('amount1Out'),
-                # data.get('amountNonLiquidityToken'),
-                # data.get('priceUsd'),
-                # data.get('priceUsdTotal'),
-                # data.get('priceBaseToken'),
-                # data.get('priceBaseTokenTotal')
+                float(amount0),  # convert for CSV readability
+                float(amount1),
             ]
 
             self.writer.writerow(row)

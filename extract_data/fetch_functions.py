@@ -18,25 +18,27 @@ class DEXDataFetcher:
         if pool_config.description:
             print(f"\tDescription: {pool_config.description}")
     
-    def fetch_swaps_events(self, limit: int = 100, cursor: Optional[str] = None) -> Optional[Dict]:
+    def fetch_swaps_events(self, start_timestamp: int, limit: int = 100, cursor: Optional[str] = None) -> Optional[Dict]:
         query = self.queries.get_swaps_events_query()
         variables = {
             "address": self.pool_config.pool_address,
             "networkId": self.pool_config.network_id,
             "limit": limit,
-            "cursor": cursor
+            "cursor": cursor,
+            "startTimestamp": start_timestamp
         }
         
         return self.client.execute_query(query, variables)
     
-    def fetch_liquidity_events(self, limit: int = 100,
+    def fetch_liquidity_events(self, start_timestamp: int, limit: int = 100,
                               cursor: Optional[str] = None) -> Optional[Dict]:
         query = self.queries.get_liquidity_events_query()
         variables = {
             "address": self.pool_config.pool_address,
             "networkId": self.pool_config.network_id,
             "limit": limit,
-            "cursor": cursor
+            "cursor": cursor,
+            "startTimestamp": start_timestamp
         }
         
         return self.client.execute_query(query, variables)
