@@ -26,7 +26,7 @@ def main():
         ("WBTC_cbBTC_001")
     ]
 
-    start_timestamp = 1609459200  # Jan 1, 2021
+    start_timestamp = 1772323200  # 2026-03-01 00:00:00 UTC
     
     client = CodexClient(api_key)
     
