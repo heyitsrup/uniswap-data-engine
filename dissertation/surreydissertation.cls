@@ -21,9 +21,12 @@
 \RequirePackage{hyperref}
 \RequirePackage[numbers]{natbib}
 \RequirePackage[centertags,reqno]{amsmath}
+\RequirePackage{pifont}
 
 % Fix for harvard package use with MikTeX and LyX
 \renewcommand{\harvardurl}{URL: \url}
+\newcommand{\checkmark}{\ding{51}}
+\newcommand{\cross}{\ding{55}}
 
 % Layout settings
 
