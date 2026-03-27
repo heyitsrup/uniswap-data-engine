@@ -1,31 +1,58 @@
 \section{Data Extraction}
 
-The effectiveness of RL agents in DeFi applications is predicated on the quality and availability of comprehensive, high-fidelity historical data. This section outlines the methodology employed for extracting swap (mint/burn) and liquidity event data from a selection of Uniswap V3 token pools. This provides a robust foundation for the remainder of the project.
+The effectiveness of RL agents in DeFi applications is predicated on the quality and availability of comprehensive, high-fidelity historical data. This section outlines the methodology employed for extracting swap (mint/burn) and liquidity event data from a selection of Uniswap V3 token pools, providing a robust foundation for the remainder of the project.
 
 \subsection{Data Requirements and Specifications}
+
 To ensure comprehensive coverage of diverse market conditions and sufficient statistical power for model training, the target dataset encompasses 500,000 historical records spanning three primary event categories: swap transactions, liquidity additions (mints), and liquidity removals (burns). These event types collectively capture the complete state evolution of an AMM liquidity pool, providing the agent with visibility into trading activity, liquidity dynamics, and price movements.
 
-For each event category, the minimum attributes are as follows:
+For each event category, the minimum attributes required are:
 \begin{itemize}
-    \item Temporal metadata: Unix timestamps and Ethereum block numbers for precise event ordering and time-series reconstruction
-    \item Transaction identifiers: Cryptographic hashes and log indices for event verification and deduplication
-    \item Token pair information: Contract addresses and trading pair composition (e.g., USDC/ETH)
-    \item Quantitative metrics: Token amounts exchanged, liquidity deltas, and position range boundaries (tick values for concentrated liquidity)
-    \item Participant addresses: Wallet identifiers for transaction initiators and liquidity providers
+    \item \textbf{Temporal metadata:} Unix timestamps and Ethereum block numbers for precise event ordering and time-series reconstruction
+    \item \textbf{Transaction identifiers:} Cryptographic hashes and log indices for event verification and deduplication
+    \item \textbf{Token pair information:} Contract addresses and trading pair composition (e.g., USDC/ETH)
+    \item \textbf{Quantitative metrics:} Token amounts exchanged, liquidity deltas, and position range boundaries (tick values for concentrated liquidity)
+    \item \textbf{Participant addresses:} Wallet identifiers for transaction initiators and liquidity providers
 \end{itemize}
 
-It was attempted to incorporate third-party enriched data including USD valuations, but this proved to make aggregation and other preprocessing functions difficult.
+Incorporation of third-party enriched data including USD valuations was attempted, but this proved to complicate aggregation and preprocessing functions and was subsequently excluded.
 
 \subsection{Blockchain Indexing Service Selection}
-We evaluated the most popular and well-documented indexing methods across dimensions such as API latency and data completeness. While direct interaction with Ethereum nodes (via JSON-RPC) provides maximal control, this approach results in computational overhead.
 
-Investigation was performed for two prominent indexing solutions: The Graph ~\cite{graph_2026} and Codex (formerly Defined.fi) ~\cite{codex_2026}. The Graph represents a decentralized indexing protocol in which developers can deploy custom sub-graphs. This method provides a more flexible and robust approach for indexing logic as there is a built in financial incentive for data sources. However, this approach also requires signifiant infrastructure, navigating which proved to be not worth the effort.
+The most popular and well-documented indexing methods were evaluated across dimensions such as API latency and data completeness. While direct interaction with Ethereum nodes via JSON-RPC provides maximal control, this approach incurs significant computational overhead.
 
-Conversely, Codex provided a more tried and tested approach, employing the use of pre-built GraphQL endpoints specifically optimized for decentralized finance (DeFi) protocols across 48+ blockchain networks. For our use case, Codex provides native support for Uniswap V3, and the free version was deemed acceptable for this project for the following reasons:
+Two prominent indexing solutions were investigated: The Graph~\cite{graph_2026} and Codex (formerly Defined.fi)~\cite{codex_2026}. The Graph is a decentralised indexing protocol in which developers deploy custom subgraphs, offering flexibility and robust indexing logic backed by financial incentives for data providers. However, this approach requires significant infrastructure, and navigating it proved disproportionate to the project's scope.
+
+Codex provided a more practical alternative, offering pre-built GraphQL endpoints optimised for DeFi protocols across 48+ blockchain networks. Its free tier was deemed sufficient for this project for the following reasons:
 \begin{itemize}
-\item Immediate and simple API availability meant implementation could be started and iterated upon without sub-graph deployment
-\item Standardised query interface for multiple types of DEX protocol facilitated potential extension for cross-protocol analysis
-\item Selective enriched data meant inclusion/exclusion of third-party computed fields was up to the discretion of the user
+    \item Immediate API availability allowed implementation to begin without subgraph deployment overhead
+    \item A standardised query interface across multiple DEX protocols facilitates potential extension to cross-protocol analysis
+    \item Selective enriched data fields allowed inclusion or exclusion of third-party computed values at the user's discretion
 \end{itemize}
 
 \subsection{API Architecture and Query Design}
+
+The API layer is structured around three core components: a generic HTTP client, a library of typed GraphQL queries, and a pool configuration schema that parameterises all data collection.
+
+\subsubsection{The Codex API Client}
+
+The \texttt{CodexClient} class serves as the single point of entry for all API interactions, following a thin-wrapper pattern that abstracts the HTTP transport layer while remaining agnostic to query semantics. Key design decisions include:
+
+\begin{itemize}
+    \item \textbf{Single endpoint.} All requests target \url{https://graph.codex.io/graphql}, with query logic delegated entirely to the caller, keeping the client reusable across all event types.
+    \item \textbf{Header-based authentication.} The API key is injected at construction time and attached to every request via the \texttt{Authorization} header.
+    \item \textbf{Timeout enforcement.} A 30-second request timeout guards against hanging connections in long-running ingestion jobs.
+    \item \textbf{Error isolation.} HTTP exceptions return \texttt{None}, allowing upstream callers to implement retry or skip logic without crashing the pipeline.
+\end{itemize}
+
+A limitation of this design is that error handling is minimal; future work could extend this with structured logging and status-code-specific recovery strategies (discussed in Section~\ref{}).
+
+\subsubsection{Typed GraphQL Queries}
+
+Three GraphQL queries form the core of the data collection schema, each targeting a distinct category of on-chain event.
+
+\texttt{get\_swaps\_events\_query} retrieves buy and sell transactions, capturing transaction metadata (\texttt{blockNumber}, \texttt{transactionHash}, \texttt{timestamp}), participant addresses (\texttt{maker}), and token flow (\texttt{amount0}, \texttt{amount1}). The query is parameterised by \texttt{address}, \texttt{networkId}, \texttt{limit}, \texttt{cursor}, and \texttt{fromTimestamp}, enabling time-bounded and paginated retrieval in descending timestamp order.
+
+\texttt{get\_liquidity\_events\_query} collects mint and burn events reflecting changes to liquidity positions. Beyond the metadata fields shared with swap events, it additionally captures tick bounds (\texttt{tickLower}, \texttt{tickUpper}), critical for reconstructing active liquidity ranges, and decimal-adjusted token quantities (\texttt{amount0Shifted}, \texttt{amount1Shifted}). These fields are essential for the tick-level pool state reconstruction described in Section~\ref{}.
+
+\texttt{get\_pair\_metadata\_query} retrieves pool-level aggregate statistics via \texttt{filterPairs}. Unlike the event queries, this is not paginated — it returns a snapshot of the pool's current state including fee tier, liquidity depth, rolling price changes, volume metrics across 1h/4h/12h/24h windows, and transaction counts per interval. This metadata serves a dual purpose: validating pool addresses prior to ingestion, and providing baseline statistics for feature normalisation downstream.
