@@ -1,0 +1,63 @@
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\scriptsize
+\sloppy
+
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm}
+                  >{\centering\arraybackslash}p{3.2cm}
+                  >{\centering\arraybackslash}p{3.0cm}
+                  >{\centering\arraybackslash}p{3.0cm}
+                  >{\centering\arraybackslash}p{2.5cm}}
+
+\caption{Checklist comparison of related works across attributes relevant to this project.}
+\label{tab:related_works_checklist} \\
+
+\toprule
+\textbf{Work} &
+\textbf{Real raw on-chain event data} &
+\textbf{Tick-level reconstruction} &
+\textbf{LP optimisation focus} &
+\textbf{RL / ML method} \\
+\midrule
+\endfirsthead
+
+\multicolumn{5}{l}{\small\textit{Table \thetable{} continued from previous page}} \\[4pt]
+\toprule
+\textbf{Work} &
+\textbf{Real raw on-chain event data} &
+\textbf{Tick-level reconstruction} &
+\textbf{LP optimisation focus} &
+\textbf{RL / ML method} \\
+\midrule
+\endhead
+
+\midrule
+\multicolumn{5}{r}{\small\textit{Continued on next page}} \\
+\endfoot
+
+\bottomrule
+\endlastfoot
+
+\textit{Risks \& returns of V3 LPs} \newline \cite{heimbach_2022} 
+& \cross & \cross & \checkmark & \cross \\
+
+\textit{JIT liquidity attacks} \newline \cite{xiong_2023}
+& \checkmark & \checkmark & \cross & \cross \\
+
+\textit{Predictive AMM with DRL} \newline \cite{lim_2024}
+& \cross & \cross & \checkmark & \checkmark \\
+
+\textit{Adaptive LP with DRL} \newline \cite{zhang_2023}
+& \cross & \cross & \checkmark & \checkmark \\
+
+\textit{DRL for LP rebalancing} \newline \cite{xu_2025}
+& \cross & \cross & \checkmark & \checkmark \\
+
+\textit{Advances in Financial ML} \newline \cite{lopezDePrado_2018}
+& -- & -- & \cross & \checkmark \\
+
+\midrule
+\textbf{This project}
+& \checkmark & \checkmark & \checkmark & \checkmark \\
+
+\end{longtable}
