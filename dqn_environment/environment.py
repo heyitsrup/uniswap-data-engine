@@ -82,20 +82,28 @@ class AMMEnvironment(gym.Env):
         except Exception as e:
             raise ValueError(f"Failed to load data from {data_path}: {e}")
 
-        # Required columns only
+        # Required columns — matches new C++ engine output schema
         required_columns = [
-            "window_start", "window_end", "total_volume_token0", "total_volume_token1",
-            "volume_in_token0", "volume_out_token0", "volume_in_token1", "volume_out_token1",
-            "num_swaps", "net_liquidity_token0", "net_liquidity_token1",
+            # Window identity
+            "window_start", "window_end",
+            # Price metrics (metrics_calculator)
+            "twap", "open_price", "close_price", "high_price", "low_price",
+            "median_price", "log_return", "price_range",
+            # Volume metrics (metrics_calculator)
+            "total_volume_token0", "total_volume_token1",
+            "buy_volume_token0", "sell_volume_token0",
+            # Liquidity accounting
+            "num_swaps", "num_liquidity_events", "num_mints", "num_burns",
+            "net_liquidity_token0", "net_liquidity_token1",
             "total_liquidity_added_token0", "total_liquidity_removed_token0",
             "total_liquidity_added_token1", "total_liquidity_removed_token1",
-            "num_liquidity_events", "num_mints", "num_burns",
-            "open_price", "close_price", "high_price", "low_price",
-            "mean_price", "median_price", "price_volatility",
-            "log_returns", "price_range", 
-            "min_tick_lower", 
-            "max_tick_upper",
-            "tick_range_avg"
+            "tick_range_avg",
+            # Pool state snapshot (pool_state)
+            "current_tick", "current_price",
+            "total_open_positions", "in_range_positions",
+            # Engineered features (feature_engineer — Table 3.1)
+            "rolling_volatility", "trade_flow_imbalance",
+            "liquidity_utilisation", "impermanent_loss",
         ]
 
         # Strip whitespace from column names (C++ exporter pads headers)
@@ -119,68 +127,91 @@ class AMMEnvironment(gym.Env):
     def _calculate_derived_features(self) -> None:
         self.data.columns = [c.strip() for c in self.data.columns]
 
-        # Price: close_price is ETH-per-USDC, invert to get USD-per-ETH
+        # ------------------------------------------------------------------
+        # Price: close_price is token1-per-token0 (USDC-per-ETH in raw units).
+        # Invert to get USD-per-ETH (human-readable price).
+        # twap is used for fee calculations; close_price drives IL and state.
+        # ------------------------------------------------------------------
         raw_price = self.data["close_price"].replace(0, np.nan)
-        price_usd = (1.0 / raw_price)
-        price_usd = price_usd.ffill().bfill().fillna(0)
-        self.data["price"] = price_usd
+        self.data["price"] = (1.0 / raw_price).ffill().bfill().fillna(0)
 
-        # Volume: total_volume_token0 is already in USDC units
+        # twap-based price for fee income calculation (more stable than spot)
+        raw_twap = self.data["twap"].replace(0, np.nan)
+        self.data["price_twap"] = (1.0 / raw_twap).ffill().bfill().fillna(0)
+
+        # ------------------------------------------------------------------
+        # Volume: total_volume_token0 is in USDC units — use directly.
+        # ------------------------------------------------------------------
         self.data["volume"] = self.data["total_volume_token0"]
 
-        # ----------------------------------------------------------------
-        # Pool TVL: use realistic fixed estimate for USDC/ETH 0.05% pool
-        # ~$200M TVL is conservative for this pool historically.
-        # Agent share on $10k position = 10000/200e6 = 0.005%
-        # Fee per step = $1.9M volume * 0.05% fee * 0.005% share = $0.475
-        # That's realistic — a few dollars per step for a $10k position.
-        # ----------------------------------------------------------------
-        REALISTIC_TVL = 200_000_000  # $200M — adjust based on your data period
-
+        # ------------------------------------------------------------------
+        # Pool TVL: fixed realistic estimate for USDC/ETH 0.05% pool.
+        # ~$200M is conservative for this pool historically.
+        # ------------------------------------------------------------------
+        REALISTIC_TVL = 200_000_000
         self.data["total_pool_liquidity_usd"] = REALISTIC_TVL
         self.data["reserve0"] = REALISTIC_TVL / 2
         self.data["reserve1"] = REALISTIC_TVL / 2
+        self.data["reserve_ratio"] = 1.0  # fixed 50/50 split assumption
 
-        # Verify fee per step makes sense
+        # Fee sanity check
         avg_vol = self.data["volume"].mean()
         agent_share = 10000 / REALISTIC_TVL
         fee_per_step = avg_vol * 0.0005 * agent_share
-        print(f"[Fee check] Avg volume: ${avg_vol:,.0f}")
-        print(f"[Fee check] Agent share ($10k): {agent_share*100:.4f}%")
-        print(f"[Fee check] Fee per step ($10k pos): ${fee_per_step:.4f}")
-        print(f"[Fee check] Est. fees per episode (100 steps): ${fee_per_step*100:.2f}")
+        print(f"[Fee check] Avg volume:              ${avg_vol:,.0f}")
+        print(f"[Fee check] Agent share ($10k pos):  {agent_share*100:.4f}%")
+        print(f"[Fee check] Fee per step:            ${fee_per_step:.4f}")
+        print(f"[Fee check] Est. fees/episode(100s): ${fee_per_step*100:.2f}")
 
-        # Rolling features
+        # ------------------------------------------------------------------
+        # Rolling price features — derived from inverted price series.
+        # These supplement the engineered features from the C++ engine.
+        # ------------------------------------------------------------------
         price  = self.data["price"]
         volume = self.data["volume"]
 
-        def ensure(col, value):
-            if col not in self.data.columns:
-                self.data[col] = value
+        self.data["price_change_1"]  = price.pct_change(1)
+        self.data["price_change_5"]  = price.pct_change(5)
+        self.data["price_change_20"] = price.pct_change(20)
+        self.data["volume_ma_5"]     = volume.rolling(5).mean()
+        self.data["volume_ma_20"]    = volume.rolling(20).mean()
 
-        ensure("price_change_1",  price.pct_change(1))
-        ensure("price_change_5",  price.pct_change(5))
-        ensure("price_change_20", price.pct_change(20))
-        ensure("volume_ma_5",     volume.rolling(5).mean())
-        ensure("volume_ma_20",    volume.rolling(20).mean())
+        # volatility_5 / volatility_20: rolling std of price returns.
+        # Note: rolling_volatility from the engine is the primary volatility
+        # signal used in the engineered feature state. These rolling columns
+        # are kept for backward compatibility with the normalisation pipeline.
+        price_returns = price.pct_change()
+        self.data["volatility_5"]  = price_returns.rolling(5).std()
+        self.data["volatility_20"] = price_returns.rolling(20).std()
 
-        if "volatility_5" not in self.data.columns:
-            self.data["volatility_5"] = price.pct_change().rolling(5).std()
-        if "volatility_20" not in self.data.columns:
-            self.data["volatility_20"] = price.pct_change().rolling(20).std()
+        # ------------------------------------------------------------------
+        # Engineered features from the C++ engine (Table 3.1).
+        # These are already present in the CSV — just ensure they are clean.
+        # ------------------------------------------------------------------
+        # rolling_volatility: clip to reasonable range (handles warm-up zeros)
+        self.data["rolling_volatility"] = self.data["rolling_volatility"].clip(lower=0)
 
-        ensure("reserve_ratio", self.data["reserve0"] / (self.data["reserve1"] + 1e-8))
+        # trade_flow_imbalance: already in [-1, 1] from engine
+        self.data["trade_flow_imbalance"] = self.data["trade_flow_imbalance"].clip(-1, 1)
+
+        # liquidity_utilisation: already in [0, 1] from engine
+        self.data["liquidity_utilisation"] = self.data["liquidity_utilisation"].clip(0, 1)
+
+        # impermanent_loss: already <= 0 from engine; take absolute value
+        # so the state vector has a non-negative loss magnitude signal
+        self.data["impermanent_loss_abs"] = self.data["impermanent_loss"].abs()
 
         self.data = self.data.bfill().fillna(0)
 
     def _calculate_state_dimension(self) -> int:
         dim_per_pool = (
-            12  # pool market features (matches feature_cols in _get_state)
-            + 4  # agent position: liquidity, position_pct, duration, unrealized_pnl
+            12  # market features: reserve0/1, reserve_ratio, price, price_change×3,
+                #                   volume, volume_ma×2, volatility_5
+            + 4  # engineered features (Table 3.1): rolling_vol, imbalance, utilisation, IL
+            + 4  # agent position: liquidity_norm, position_pct, duration, unrealized_pnl
         )
 
         base_dim = dim_per_pool * self.num_pools
-
         global_features = 4  # available_capital, total_value, timestep, utilization
 
         return base_dim + global_features
@@ -593,6 +624,7 @@ class AMMEnvironment(gym.Env):
                 self._calculate_position_value(pool_idx, current_data_idx) - liquidity
             )
 
+            # Market feature columns (12) — same as before
             feature_cols = [
                 "reserve0",
                 "reserve1",
@@ -617,6 +649,21 @@ class AMMEnvironment(gym.Env):
                     pool_features[i] = (pool_features[i] - mean) / std if std > 0 else 0
 
             state_components.extend(pool_features)
+
+            # Engineered features (Table 3.1) — 4 values from C++ engine.
+            # These are already normalised by construction:
+            #   rolling_volatility:    >= 0, typically < 0.05
+            #   trade_flow_imbalance:  in [-1, 1]
+            #   liquidity_utilisation: in [0, 1]
+            #   impermanent_loss_abs:  >= 0, typically < 0.01
+            # Scale rolling_volatility and IL by ×100 to bring them into
+            # a similar magnitude range as the other features.
+            state_components.extend([
+                row["rolling_volatility"]    * 100,   # Feature 1
+                row["trade_flow_imbalance"],           # Feature 2
+                row["liquidity_utilisation"],          # Feature 3
+                row["impermanent_loss_abs"]  * 100,   # Feature 4
+            ])
 
             # Agent position features (4 values, matching _calculate_state_dimension)
             state_components.extend([
