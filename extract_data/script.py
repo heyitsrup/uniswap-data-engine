@@ -26,11 +26,12 @@ def main():
         ("WBTC_cbBTC_001")
     ]
 
-    start_timestamp = 1772323200  # 2026-03-01 00:00:00 UTC
+    start_timestamp = 1774825200  # 2025-01-01 00:00:00 UTC
     
     client = CodexClient(api_key)
     
     for pool_name in pools_to_extract:
+        print(start_timestamp)
         print(f"\n{'=' * 60}")
         print(f"Extracting: {pool_name}")
         print('=' * 60)

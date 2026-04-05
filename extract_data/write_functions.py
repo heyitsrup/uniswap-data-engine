@@ -84,8 +84,9 @@ class SwapCSVWriter:
 class LiquidityEventCSVWriter:
     """Write liquidity event data from Codex API to CSV files"""
 
-    def __init__(self, filename: str):
+    def __init__(self, filename: str, pool_config: PoolConfig = None):
         self.filename = filename
+        self.pool_config = pool_config
         self.file = None
         self.writer = None
 

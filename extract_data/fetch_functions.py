@@ -2,6 +2,7 @@ from typing import Dict, Optional
 from .api_client import CodexClient
 from .codex_queries import CodexQueries
 from .config import PoolConfig, validate_pool_config
+import time
 
 class DEXDataFetcher:   
     def __init__(self, api_client: CodexClient, pool_config: PoolConfig):
@@ -18,14 +19,15 @@ class DEXDataFetcher:
         if pool_config.description:
             print(f"\tDescription: {pool_config.description}")
     
-    def fetch_swaps_events(self, start_timestamp: int, limit: int = 100, cursor: Optional[str] = None) -> Optional[Dict]:
+    def fetch_swaps_events(self, start_timestamp: int, end_timestamp: int = None, limit: int = 100, cursor: Optional[str] = None) -> Optional[Dict]:
         query = self.queries.get_swaps_events_query()
         variables = {
             "address": self.pool_config.pool_address,
             "networkId": self.pool_config.network_id,
             "limit": limit,
             "cursor": cursor,
-            "startTimestamp": start_timestamp
+            "fromTimestamp": start_timestamp,
+            "toTimestamp": int(time.time())
         }
         
         return self.client.execute_query(query, variables)
@@ -38,7 +40,7 @@ class DEXDataFetcher:
             "networkId": self.pool_config.network_id,
             "limit": limit,
             "cursor": cursor,
-            "startTimestamp": start_timestamp
+            "fromTimestamp": start_timestamp
         }
         
         return self.client.execute_query(query, variables)

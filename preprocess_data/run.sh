@@ -19,7 +19,7 @@ POOLS=(
     "USDC_ETH_005"
     "ETH_USDT_030"
     "WBTC_ETH_005"
-    "WBTC_USDC_030"
+    "WBTC_cbBTC_001"
 )
 
 if [ ! -f "preprocess_data" ]; then

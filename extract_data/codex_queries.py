@@ -4,13 +4,13 @@ class CodexQueries:
     @staticmethod
     def get_swaps_events_query() -> str:        
         return """
-        query GetSwaps($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!) {
+        query GetSwaps($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!, $toTimestamp: Int) {
           getTokenEvents(
             query: {
               address: $address
               networkId: $networkId
               eventDisplayType: [Buy, Sell]
-              timestamp_gte: $fromTimestamp
+              timestamp: { from: $fromTimestamp, to: $toTimestamp}
             }
             limit: $limit
             cursor: $cursor
@@ -48,13 +48,13 @@ class CodexQueries:
     @staticmethod
     def get_liquidity_events_query() -> str:
         return """
-        query GetLiquidityEvents($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!) {
+        query GetLiquidityEvents($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!, $toTimestamp: Int) {
           getTokenEvents(
             query: {
               address: $address
               networkId: $networkId
               eventDisplayType: [Mint, Burn]
-              timestamp_gte: $fromTimestamp
+              timestamp: { from: $fromTimestamp, to: $toTimestamp}
             }
             limit: $limit
             cursor: $cursor
