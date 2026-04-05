@@ -4,4 +4,6 @@
 /processed_data/
 /extract_data/__pycache__/
 /dqn_environment/__pycache__/
+/dqn_agent/__pycache__/
+/dqn_agent/checkpoints/
 .vscode/

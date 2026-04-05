@@ -168,15 +168,4 @@ echo -e "${RED}Failed: $POOLS_FAILED${NC}"
 echo -e "${YELLOW}Skipped (missing files): $POOLS_SKIPPED${NC}"
 echo "=========================================================="
 
-if [ $POOLS_PROCESSED -gt 0 ]; then
-    echo -e "\n${GREEN}Output files:${NC}"
-    echo "  Individual pools: $OUTPUT_DIR/*_aggregated.csv"
-    echo "  Combined dataset: $COMBINED_OUTPUT"
-    echo "  Pool summary: $COMBINED_SUMMARY"
-    echo ""
-    echo -e "${GREEN}Ready for PyTorch DQN training!${NC}"
-    echo "Usage: python3 -c \"from data_loader import load_data_for_training; \\"
-    echo "       dataset, dataloader, env = load_data_for_training('$COMBINED_OUTPUT')\""
-fi
-
 echo ""
