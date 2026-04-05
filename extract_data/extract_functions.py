@@ -10,11 +10,10 @@ class BulkExtractor:
         self.fetcher = fetcher
         self.rate_limit_delay = rate_limit_delay
 
-    def extract_swaps(self, start_timestamp: int, output_file: str, end_timestamp: int = None) -> int:
+    def extract_swaps(self, output_file: str, start_timestamp: int, end_timestamp: int = None) -> int:
         print(f"Starting swap extraction")
         print(f"From timestamp: {start_timestamp}")
-        if end_timestamp:
-            print(f"To timestamp: {end_timestamp}")
+        print(f"To timestamp: {end_timestamp}")
 
         cursor = None
         total_extracted = 0
@@ -66,11 +65,10 @@ class BulkExtractor:
         print(f"\nCompleted! Extracted {total_extracted:,} swap records to {output_file}")
         return total_extracted
 
-    def extract_liquidity_events(self, start_timestamp: int, output_file: str, end_timestamp: int = None) -> int:
+    def extract_liquidity_events(self, output_file: str, start_timestamp: int, end_timestamp: int = None) -> int:
         print(f"Starting liquidity events extraction")
         print(f"From timestamp: {start_timestamp}")
-        if end_timestamp:
-            print(f"To timestamp: {end_timestamp}")
+        print(f"To timestamp: {end_timestamp}")
 
         cursor = None
         total_extracted = 0

@@ -40,7 +40,8 @@ class DEXDataFetcher:
             "networkId": self.pool_config.network_id,
             "limit": limit,
             "cursor": cursor,
-            "fromTimestamp": start_timestamp
+            "fromTimestamp": start_timestamp,
+            "toTimestamp": int(time.time())
         }
         
         return self.client.execute_query(query, variables)
