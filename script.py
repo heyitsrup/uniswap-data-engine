@@ -2,9 +2,7 @@ import os
 import sys
 import subprocess
 from pathlib import Path
-import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from dotenv import load_dotenv
 
 from extract_data import (
@@ -15,22 +13,6 @@ from extract_data import (
 )
 
 load_dotenv()
-
-class RateLimiter:
-    def __init__(self, delay):
-        self.delay = delay
-        self.lock = threading.Lock()
-        self.last_call = 0.0
-
-    def wait(self):
-        with self.lock:
-            now = time.time()
-            elapsed = now - self.last_call
-
-            if elapsed < self.delay:
-                time.sleep(self.delay - elapsed)
-
-            self.last_call = time.time()
 
 # ========================
 # CONFIG
@@ -47,7 +29,6 @@ POOLS = [
 RAW_DATA_DIR = Path("raw_data")
 OUTPUT_DIR = Path("processed_data")
 CPP_DIR = Path("preprocess_data")
-CPP_SOURCE = CPP_DIR / "preprocess_data.cpp"
 CPP_BINARY = CPP_DIR / "preprocess_data"
 
 WINDOW_SIZE = 900
@@ -65,7 +46,7 @@ def fetch_api_key():
         sys.exit(1)
     return api_key
 
-def extract_single_pool(pool_name, client, rate_limiter, start_timestamp, end_timestamp):
+def extract_single_pool(pool_name, client, start_timestamp, end_timestamp):
     print(f"\nExtracting: {pool_name}")
 
     pool_config = COMMON_POOLS[pool_name]
@@ -75,12 +56,7 @@ def extract_single_pool(pool_name, client, rate_limiter, start_timestamp, end_ti
         pool_config=pool_config,
     )
 
-    # Wrap extractor to enforce global rate limit
-    class RateLimitedExtractor(BulkExtractor):
-        def _sleep(self):
-            rate_limiter.wait()
-
-    extractor = RateLimitedExtractor(
+    extractor = BulkExtractor(
         fetcher=fetcher,
         rate_limit_delay=0  # disable internal delay
     )
@@ -122,30 +98,8 @@ def run_extraction():
     start_timestamp = 1774825200
     end_timestamp = int(time.time())
 
-    rate_limiter = RateLimiter(delay=0.3)
-
-    max_workers = min(4, len(pools))  # safe default
-
-    print(f"\nUsing {max_workers} workers")
-
-    with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        futures = [
-            executor.submit(
-                extract_single_pool,
-                pool,
-                client,
-                rate_limiter,
-                start_timestamp,
-                end_timestamp
-            )
-            for pool in pools
-        ]
-
-        for future in as_completed(futures):
-            try:
-                future.result()
-            except Exception as e:
-                print(f"Extraction error: {e}")
+    for pool in pools:
+        extract_single_pool(pool, client, start_timestamp, end_timestamp)
 
 
 # ========================
@@ -156,23 +110,35 @@ def compile_cpp():
     print("\nChecking C++ preprocessor...")
 
     if not CPP_BINARY.exists():
-        print("Binary not found. Compiling...")
+        print("⚠️  Binary not found. Compiling...")
+
+        source_files = [
+            CPP_DIR / "preprocess_data.cpp",
+            CPP_DIR / "ingestion/data_loader.cpp",
+            CPP_DIR / "engine/metrics_calculator.cpp",
+            CPP_DIR / "engine/feature_engineer.cpp",
+            CPP_DIR / "engine/pool_state.cpp",
+            CPP_DIR / "aggregator/time_windowing.cpp",
+            CPP_DIR / "aggregator/dataset_writer.cpp",
+        ]
 
         try:
             subprocess.run(
                 [
                     "g++",
                     "-std=c++17",
-                    "-O2",
+                    "-g",
+                    "-O0",
                     "-Wall",
                     "-Wextra",
                     "-o",
                     str(CPP_BINARY),
-                    str(CPP_SOURCE)
+                    *source_files
                 ],
                 check=True
             )
             print("Compilation successful")
+
         except subprocess.CalledProcessError:
             print("Compilation failed")
             sys.exit(1)
@@ -268,48 +234,6 @@ def run_preprocessing():
     print(f"✅ Processed: {processed}")
     print(f"❌ Failed: {failed}")
     print(f"⚠️  Skipped: {skipped}")
-
-    if processed > 0:
-        combine_outputs()
-
-
-# ========================
-# COMBINE OUTPUTS
-# ========================
-
-def combine_outputs():
-    print("\nCombining outputs...")
-
-    combined_file = OUTPUT_DIR / "all_pools_combined.csv"
-
-    first_file = None
-    for pool in POOLS:
-        f = OUTPUT_DIR / f"{pool}_aggregated.csv"
-        if f.exists():
-            first_file = f
-            break
-
-    if not first_file:
-        print("No files to combine")
-        return
-
-    with open(combined_file, "w") as outfile:
-        # Write header
-        with open(first_file, "r") as f:
-            outfile.write(f.readline())
-
-        # Append all data
-        for pool in POOLS:
-            f = OUTPUT_DIR / f"{pool}_aggregated.csv"
-            if f.exists():
-                with open(f, "r") as infile:
-                    next(infile)  # skip header
-                    for line in infile:
-                        outfile.write(line)
-
-    total_lines = sum(1 for _ in open(combined_file))
-    print(f"✅ Combined file created: {combined_file}")
-    print(f"   Total rows: {total_lines}")
 
 
 # ========================
