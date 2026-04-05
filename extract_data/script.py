@@ -1,4 +1,5 @@
 import os
+from time import time
 from dotenv import load_dotenv
 from extract_data import (
     CodexClient,
@@ -26,7 +27,8 @@ def main():
         ("WBTC_cbBTC_001")
     ]
 
-    start_timestamp = 1774825200  # 2025-01-01 00:00:00 UTC
+    start_timestamp = 1774825200  
+    end_timestamp = int(time.time())
     
     client = CodexClient(api_key)
     
@@ -53,16 +55,18 @@ def main():
         # Extract swaps
         swaps_file = f"raw_data/{pool_name}_swaps.csv"
         extractor.extract_swaps(
+            output_file=swaps_file,
             start_timestamp=start_timestamp,
-            output_file=swaps_file
+            end_timestamp=end_timestamp
         )
         print(f"Extracted swaps for pool: {pool_name}")
 
         # Extract liquidity events
         liquidity_file = f"raw_data/{pool_name}_liquidity.csv"
         extractor.extract_liquidity_events(
+            output_file=liquidity_file,
             start_timestamp=start_timestamp,
-            output_file=liquidity_file
+            end_timestamp=end_timestamp
         )
         print(f"Extracted liquidity events for pool: {pool_name}")
 

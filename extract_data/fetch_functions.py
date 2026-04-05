@@ -27,12 +27,12 @@ class DEXDataFetcher:
             "limit": limit,
             "cursor": cursor,
             "fromTimestamp": start_timestamp,
-            "toTimestamp": int(time.time())
+            "toTimestamp": end_timestamp if end_timestamp is not None else int(time.time())
         }
         
         return self.client.execute_query(query, variables)
     
-    def fetch_liquidity_events(self, start_timestamp: int, limit: int = 100,
+    def fetch_liquidity_events(self, start_timestamp: int, end_timestamp: int = None, limit: int = 100,
                               cursor: Optional[str] = None) -> Optional[Dict]:
         query = self.queries.get_liquidity_events_query()
         variables = {
@@ -41,7 +41,7 @@ class DEXDataFetcher:
             "limit": limit,
             "cursor": cursor,
             "fromTimestamp": start_timestamp,
-            "toTimestamp": int(time.time())
+            "toTimestamp": end_timestamp if end_timestamp is not None else int(time.time())
         }
         
         return self.client.execute_query(query, variables)
