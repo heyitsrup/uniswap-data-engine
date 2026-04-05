@@ -1,5 +1,5 @@
 import os
-from time import time
+import time
 from dotenv import load_dotenv
 from extract_data import (
     CodexClient,
