@@ -2,8 +2,8 @@
 During the completion of this project, I have the following measurable objectives:
 \begin{enumerate}
     \item \textbf{Data ingestion}: collect $\geq$ 500,000 historical swap and liquidity events from Uniswap V3 pools via the Codex.io API, with full pagination and error handling.
-    \item \textbf{Data engine}: build a C++ processing engine that reconstructs pool state event-by-event, computes per-pool metrics (volatility, trade imbalance, liquidity utilisation, impermanent loss estimates), and outputs clean time-indexed feature datasets.
-    \item \textbf{Feature engineering}: aggregate raw events into fixed time windows with $<$ 2\% missing or unusable values, suitable for sequential learning, without introducing lookahead bias.
-    \item \textbf{RL validation}: implement a Gymnasium simulation environment and train a DQN agent to allocate liquidity across pools using the engineered features, with reward defined as fee income minus impermanent loss.
-    \item \textbf{Evaluation}: benchmark agent performance against static and equal-weight baselines, targeting at least 15\% higher cumulative returns and 10\% lower impermanent loss, and assess the practical scalability of the system.
+    \item \textbf{Data aggregation}: reconstruct pool state event-by-event and aggregate raw events into fixed time windows with $<$ 2\% unusable values, without introducing lookahead bias.
+    \item \textbf{Data engine}: build a C++ engine that computes meaningful features (volatility, trade imbalance, liquidity utilisation, impermanent loss estimates), and outputs a clean time-indexed feature dataset.
+    \item \textbf{RL validation}: implement a Gymnasium simulation environment and train a PPO agent to allocate liquidity within the pool using the engineered features, with reward defined as fee income minus impermanent loss.
+    \item \textbf{Evaluation}: evaluate training convergence and explained variance of the learned value function to assess whether engineered features encode sufficient structure for a stable policy to emerge.
 \end{enumerate}
