@@ -6,7 +6,7 @@
 
 % Base class
 
-\LoadClass[a4paper,11pt,oneside]{report}
+\LoadClass[a4paper,9pt,oneside]{report}
 
 % Package requirements
 
@@ -22,6 +22,9 @@
 \RequirePackage[numbers]{natbib}
 \RequirePackage[centertags,reqno]{amsmath}
 \RequirePackage{pifont}
+\RequirePackage{titlesec}
+\titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter\ -\ }{0pt}{\huge}
+\titlespacing*{\chapter}{0pt}{-20pt}{20pt}
 
 % Fix for harvard package use with MikTeX and LyX
 \renewcommand{\harvardurl}{URL: \url}
