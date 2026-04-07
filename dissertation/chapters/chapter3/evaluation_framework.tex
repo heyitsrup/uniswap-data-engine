@@ -1,7 +1,7 @@
 \section{Evaluation Framework}
 
-The evaluation framework is designed to assess data engine output quality rather than to optimise agent performance. The metrics, baselines, and interpretation of results are all oriented toward answering whether the engineered features are sufficient to support improved decision-making.
+The evaluation framework is designed to assess data engine output quality rather than to optimise agent performance. The chosen metrics and interpretation of results are all oriented toward answering whether the engineered features are sufficient to support improved decision-making.
 
 Agent training convergence serves as the primary qualitative indicator of feature quality. A well-engineered dataset should produce a discernible learning signal: loss stabilisation and reward variance reduction across episodes within the 500,000-step training budget defined in Objective 5. Failure to converge is interpreted as evidence of an insufficiently informative or temporally inconsistent state representation.
 
-Quantitative evaluation is conducted against three baselines: static allocation to the highest-fee pool, equal-weight distribution, and a passive hold strategy. These represent the performance floor available to an uninformed liquidity provider making no use of engineered features. The project targets at least 15\% higher cumulative return and 10\% reduction in impermanent loss relative to these baselines; thresholds motivated by practical significance in a real deployment context rather than statistical convention.
+[TODO: Define specific quantitative metrics for feature evaluation, e.g. explained variance of value function predictions, policy entropy decay, etc.]
