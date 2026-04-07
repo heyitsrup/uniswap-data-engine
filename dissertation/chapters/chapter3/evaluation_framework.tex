@@ -1,9 +1,18 @@
 \section{Evaluation Framework}
 
-The evaluation framework is designed to assess data engine output quality . The chosen metrics and interpretation of results are all oriented toward answering whether the engineered features are sufficient to support improved decision-making.
+The evaluation framework is structured around a single central question: do the engineered features constitute an informative and temporally consistent representation of AMM pool dynamics? The RL simulation environment and PPO agent serve exclusively as evaluation instruments toward this end — they are not themselves contributions to be optimised, nor are the resulting strategies proposed as deployable liquidity management systems.
 
-\input{chapters/chapter3/train_env}
-\input{chapters/chapter3/rl_agent_dqn}
-Agent training convergence serves as the primary qualitative indicator of feature quality. A well-engineered dataset should produce a discernible learning signal: loss stabilisation and reward variance reduction across episodes within the 500,000-step training budget defined in Objective 5. Failure to converge is interpreted as evidence of an insufficiently informative or temporally inconsistent state representation.
+\subsection{Gymnasium Environment}
+The liquidity provision problem is formalised as a Markov Decision Process on the grounds that it exhibits the sequential structure and state-dependent reward dynamics the MDP framework is designed to capture. The Markov assumption is approximately satisfied when the state representation includes sufficient summary statistics — recent volume, current reserves, and rolling volatility — to render the next state conditionally independent of the full history. While financial markets exhibit long-range dependencies, the MDP abstraction provides a tractable and well-validated framework for sequential resource allocation under uncertainty, and its adoption here is a deliberate modelling choice consistent with established practice in RL-based financial applications.
 
-[TODO: Define specific quantitative metrics for feature evaluation, e.g. explained variance of value function predictions, policy entropy decay, etc.]
+\section{RL Agent using PPO}
+
+A well-formed feature dataset should produce a discernible learning signal that a model is capable of exploiting. If the agent fails to learn — exhibiting persistently high policy loss, unstable reward trajectories, or entropy that does not decay over training — this is interpreted as evidence that the data is ill-suited for sequential decision-making. The PPO agent thus functions as a \textit{probe}: its training dynamics are read as a diagnostic of feature quality, not as a measure of trading performance. A PPO agent is selected on the basis that they operates directly in the continuous allocation domain by parameterising a stochastic policy and optimising it via gradient ascent on expected returns. This makes it the more principled choice for an environment in which the agent must output a portfolio weight vector.
+
+PPO's \textbf{clipped surrogate objective} addresses the well-known instability of most policy gradient methods by constraining the ratio of updated to old action probabilities within a trust region defined by clipping threshold $\epsilon$, preventing any single update from inducing a large, destabilising shift in the policy. This property is particularly relevant in volatile AMM environments, where high-variance episodes could otherwise produce outsized gradient updates that cause catastrophic reallocation and derail training before the agent has adequately explored the feature space. The agent is implemented using the Stable-Baselines3 PPO implementation with a standard actor-critic architecture.
+
+\subsection{Evaluation Metrics}
+
+Agent training convergence is monitored across the 500,000-step training budget to assess whether a learning signal is present at all. Observable indicators include policy and value loss stabilisation over training updates, reduction in reward variance across episodes, and decay in policy entropy as the agent transitions from exploration toward exploitation. The absence of these patterns would suggest that the engineered features do not encode sufficient structure to support learning.
+
+It bears emphasis that strong benchmark performance by the RL agent is not the criterion for success. The evaluation is considered positive if the features produce stable training dynamics and meaningful value function approximation. Benchmark outperformance, where it occurs, strengthens the interpretation that the dataset encodes actionable structure; but all metrics above are used to assess the data engine's output quality, not to evaluate the agent as a liquidity strategy.
