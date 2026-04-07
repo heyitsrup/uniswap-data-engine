@@ -8,3 +8,17 @@
 /dqn_environment/__pycache__/
 /dqn_agent/__pycache__/
 /dqn_agent/checkpoints/
+**/*.aux
+dissertation/*.log
+dissertation/*.out
+dissertation/*.toc
+dissertation/*.fls
+dissertation/*.fdb_latexmk
+dissertation/*.synctex.gz
+dissertation/*.bbl
+dissertation/*.blg
+dissertation/*.lof
+dissertation/*.lot
+dissertation/*.nav
+dissertation/*.snm
+dissertation/*.vrb
