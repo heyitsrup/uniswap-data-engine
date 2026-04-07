@@ -2,29 +2,21 @@ class CodexQueries:
     """Collection of GraphQL queries for Codex API"""
 
     @staticmethod
-    def get_swaps_events_query() -> str:
-        # enriched_fields = """
-        #           priceUsd
-        #           priceUsdTotal
-        #           priceBaseToken
-        #           priceBaseTokenTotal
-        # """
-
-        enriched_fields = ""
-        
-        return f"""
-        query GetSwaps($address: String!, $networkId: Int!, $limit: Int!, $cursor: String) {{
+    def get_swaps_events_query() -> str:        
+        return """
+        query GetSwaps($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!, $toTimestamp: Int) {
           getTokenEvents(
-            query: {{
+            query: {
               address: $address
               networkId: $networkId
               eventDisplayType: [Buy, Sell]
-            }}
+              timestamp: { from: $fromTimestamp, to: $toTimestamp}
+            }
             limit: $limit
             cursor: $cursor
             direction: DESC
-          ) {{
-            items {{
+          ) {
+            items {
               id
               address
               blockNumber
@@ -40,28 +32,29 @@ class CodexQueries:
               liquidityToken
               token0Address
               token1Address
-              data {{
-                ... on SwapEventData {{
+              data {
+                ... on SwapEventData {
                   type
                   amount0
                   amount1
-                }}
-              }}
-            }}
+                }
+              }
+            }
             cursor
-          }}
-        }}
+          }
+        }
         """
     
     @staticmethod
     def get_liquidity_events_query() -> str:
         return """
-        query GetLiquidityEvents($address: String!, $networkId: Int!, $limit: Int!, $cursor: String) {
+        query GetLiquidityEvents($address: String!, $networkId: Int!, $limit: Int!, $cursor: String, $fromTimestamp: Int!, $toTimestamp: Int) {
           getTokenEvents(
             query: {
               address: $address
               networkId: $networkId
               eventDisplayType: [Mint, Burn]
+              timestamp: { from: $fromTimestamp, to: $toTimestamp}
             }
             limit: $limit
             cursor: $cursor

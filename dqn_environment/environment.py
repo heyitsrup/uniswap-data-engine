@@ -3,17 +3,9 @@ import pandas as pd
 import gymnasium as gym
 from gymnasium import spaces
 from typing import Dict, Tuple, Optional, List
-import warnings
-
+import random
 
 class AMMEnvironment(gym.Env):
-    """
-    Gymnasium environment for AMM liquidity provision simulation.
-
-    Simulates providing liquidity to Uniswap V3 pools and learning optimal
-    allocation strategies through reinforcement learning.
-    """
-
     metadata = {"render_modes": ["human"]}
 
     def __init__(
@@ -34,26 +26,6 @@ class AMMEnvironment(gym.Env):
         random_start: bool = False,
         seed: Optional[int] = None,
     ):
-        """
-        Initialize the AMM environment.
-
-        Args:
-            data_path: Path to CSV file with preprocessed pool data
-            initial_capital: Starting capital for the agent
-            max_episode_steps: Maximum steps per episode
-            fee_tier: Pool fee tier (0.003 = 0.3%)
-            action_type: 'discrete' or 'continuous'
-            num_pools: Number of pools to track
-            volatility_penalty_coef: Coefficient for volatility penalty
-            il_weight: Weight for impermanent loss in reward
-            fee_weight: Weight for fees in reward
-            normalize_state: Whether to normalize state vector
-            transaction_cost: Cost per transaction (gas approximation)
-            min_position_size: Minimum position size allowed
-            lookback_window: Number of past timesteps for features
-            random_start: Whether to randomize episode start position
-            seed: Random seed for reproducibility
-        """
         super().__init__()
 
         # Configuration
@@ -105,13 +77,12 @@ class AMMEnvironment(gym.Env):
             self._calculate_normalization_params()
 
     def _load_data(self, data_path: str) -> None:
-        """Load and validate preprocessed dataset (schema-flexible)."""
         try:
             self.data = pd.read_csv(data_path)
         except Exception as e:
             raise ValueError(f"Failed to load data from {data_path}: {e}")
 
-        # ---- Required minimal columns only ----
+        # Required columns only
         required_columns = [
             "window_start", "window_end", "total_volume_token0", "total_volume_token1",
             "volume_in_token0", "volume_out_token0", "volume_in_token1", "volume_out_token1",
@@ -146,102 +117,40 @@ class AMMEnvironment(gym.Env):
             raise ValueError("Not enough rows for episode length")
 
     def _calculate_derived_features(self) -> None:
-        """
-        Map raw CSV columns to internal names and compute derived features.
-
-        Unit conversion notes
-        ---------------------
-        The C++ exporter produces:
-          - ``close_price``  : raw Uniswap V3 price in token1-per-token0 units
-                               (typically ~2e-9 for ETH/USDT).  We invert it to
-                               obtain a human-readable USD-per-ETH price and
-                               clamp zero rows to forward-fill so downstream
-                               maths never divides by zero.
-          - ``total_volume_token0`` : swap volume in raw token0 units (Wei for
-                               ETH, i.e. 1e18 per ETH).  We convert to USD by
-                               multiplying by ``price_usd`` and dividing by 1e18.
-          - ``net_liquidity_token0/1`` : net LP liquidity in raw Uniswap V3
-                               liquidity units.  We convert each side to a USD
-                               equivalent so ``reserve0_usd + reserve1_usd``
-                               gives a denominator in the same currency as the
-                               agent's capital.
-
-        Column aliasing (strip whitespace first, then assign internal names):
-          close_price              → price        (close_price * 1e12 → USD per ETH)
-          total_volume_token0      → volume        ((volume_wei / 1e18) * price_usd → USD)
-          |net_liquidity_token0|   → reserve0      ((abs_liq / 1e18) * price_usd → USD)
-          |net_liquidity_token1|   → reserve1      (abs_liq / 1e6 → USD)
-        """
-        # ------------------------------------------------------------------
-        # 0. Strip whitespace padding left by the C++ CSV exporter
-        # ------------------------------------------------------------------
         self.data.columns = [c.strip() for c in self.data.columns]
 
-        # ------------------------------------------------------------------
-        # 1. Price: raw USDT-per-Wei ratio → USD per ETH
-        #
-        #    close_price is stored as token1/token0 in raw decimal units:
-        #      token1 = USDT  (6  decimals → divide by 1e6  for USD)
-        #      token0 = ETH   (18 decimals → divide by 1e18 for ETH)
-        #
-        #    price_usd = close_price * (1e18 / 1e6) = close_price * 1e12
-        #
-        #    Verified against implied price from volume ratio:
-        #      (total_volume_token1 / 1e6) / (total_volume_token0 / 1e18)
-        #    which gives ~$1952–2001 USD/ETH, matching close_price * 1e12.
-        #
-        #    Zero rows (windows with no swaps) are forward-filled so every
-        #    row carries the last known valid price.
-        # ------------------------------------------------------------------
+        # Price: close_price is ETH-per-USDC, invert to get USD-per-ETH
         raw_price = self.data["close_price"].replace(0, np.nan)
-        price_usd = raw_price * 1e12                   # USD per ETH
+        price_usd = (1.0 / raw_price)
         price_usd = price_usd.ffill().bfill().fillna(0)
         self.data["price"] = price_usd
 
-        # ------------------------------------------------------------------
-        # 2. Volume: raw token0 Wei → USD
-        #    volume_usd = (volume_wei / 1e18) * price_usd
-        # ------------------------------------------------------------------
-        raw_volume = self.data["total_volume_token0"]
-        self.data["volume"] = (raw_volume / 1e18) * price_usd
+        # Volume: total_volume_token0 is already in USDC units
+        self.data["volume"] = self.data["total_volume_token0"]
 
-        # ------------------------------------------------------------------
-        # 3. Reserves and total pool liquidity
-        #
-        #    reserve0/reserve1: net liquidity per window (used in state)
-        #    total_pool_liquidity_usd: cumulative gross pool size in USD,
-        #      derived from total_liquidity_added columns which represent
-        #      all LP deposits ever made (a better denominator for fee share
-        #      than the net per-window change).
-        # ------------------------------------------------------------------
-        self.data["reserve0"] = (
-            self.data["net_liquidity_token0"].abs() / 1e18 * price_usd
-        )
-        self.data["reserve1"] = (
-            self.data["net_liquidity_token1"].abs() / 1e6
-        )
+        # ----------------------------------------------------------------
+        # Pool TVL: use realistic fixed estimate for USDC/ETH 0.05% pool
+        # ~$200M TVL is conservative for this pool historically.
+        # Agent share on $10k position = 10000/200e6 = 0.005%
+        # Fee per step = $1.9M volume * 0.05% fee * 0.005% share = $0.475
+        # That's realistic — a few dollars per step for a $10k position.
+        # ----------------------------------------------------------------
+        REALISTIC_TVL = 200_000_000  # $200M — adjust based on your data period
 
-        # Gross pool liquidity: token0 side (ETH) + token1 side (USDT) in USD.
-        # total_liquidity_added_token0 is in Wei; token1 is in USDT raw units.
-        # We take the cumulative maximum so the denominator never shrinks below
-        # the largest observed pool size, giving a stable, conservative share.
-        gross0_usd = (
-            pd.to_numeric(self.data["total_liquidity_added_token0"], errors="coerce")
-            .fillna(0) / 1e18 * price_usd
-        )
-        gross1_usd = (
-            pd.to_numeric(self.data["total_liquidity_added_token1"], errors="coerce")
-            .fillna(0) / 1e6
-        )
-        gross_total = (gross0_usd + gross1_usd).replace(0, np.nan)
-        # Forward-fill then use cumulative max so the denominator is always
-        # at least as large as the biggest pool size seen so far.
-        gross_total = gross_total.ffill().bfill().fillna(1.0)
-        self.data["total_pool_liquidity_usd"] = gross_total.cummax()
+        self.data["total_pool_liquidity_usd"] = REALISTIC_TVL
+        self.data["reserve0"] = REALISTIC_TVL / 2
+        self.data["reserve1"] = REALISTIC_TVL / 2
 
-        # ------------------------------------------------------------------
-        # 4. Rolling / momentum features
-        # ------------------------------------------------------------------
+        # Verify fee per step makes sense
+        avg_vol = self.data["volume"].mean()
+        agent_share = 10000 / REALISTIC_TVL
+        fee_per_step = avg_vol * 0.0005 * agent_share
+        print(f"[Fee check] Avg volume: ${avg_vol:,.0f}")
+        print(f"[Fee check] Agent share ($10k): {agent_share*100:.4f}%")
+        print(f"[Fee check] Fee per step ($10k pos): ${fee_per_step:.4f}")
+        print(f"[Fee check] Est. fees per episode (100 steps): ${fee_per_step*100:.2f}")
+
+        # Rolling features
         price  = self.data["price"]
         volume = self.data["volume"]
 
@@ -252,46 +161,19 @@ class AMMEnvironment(gym.Env):
         ensure("price_change_1",  price.pct_change(1))
         ensure("price_change_5",  price.pct_change(5))
         ensure("price_change_20", price.pct_change(20))
-
-        ensure("volume_ma_5",  volume.rolling(5).mean())
-        ensure("volume_ma_20", volume.rolling(20).mean())
+        ensure("volume_ma_5",     volume.rolling(5).mean())
+        ensure("volume_ma_20",    volume.rolling(20).mean())
 
         if "volatility_5" not in self.data.columns:
             self.data["volatility_5"] = price.pct_change().rolling(5).std()
-
         if "volatility_20" not in self.data.columns:
             self.data["volatility_20"] = price.pct_change().rolling(20).std()
 
-        ensure(
-            "reserve_ratio",
-            self.data["reserve0"] / (self.data["reserve1"] + 1e-8),
-        )
+        ensure("reserve_ratio", self.data["reserve0"] / (self.data["reserve1"] + 1e-8))
 
-        # ------------------------------------------------------------------
-        # 5. Fill any NaNs introduced by rolling windows or zero-price rows
-        # ------------------------------------------------------------------
         self.data = self.data.bfill().fillna(0)
 
     def _calculate_state_dimension(self) -> int:
-        """
-        Calculate the dimension of the state vector.
-
-        Must exactly match the number of elements appended by _get_state().
-
-        Per-pool features (from feature_cols in _get_state):
-          reserve0, reserve1, reserve_ratio,
-          price, price_change_1, price_change_5, price_change_20,
-          volume, volume_ma_5, volume_ma_20,
-          volatility_5, volatility_20                              -> 12
-
-        Per-pool agent position features:
-          liquidity, position_pct, duration, unrealized_pnl        ->  4
-                                                               total 16
-
-        Global features:
-          available_capital, total_portfolio_value,
-          timestep_in_episode, capital_utilization                 ->  4
-        """
         dim_per_pool = (
             12  # pool market features (matches feature_cols in _get_state)
             + 4  # agent position: liquidity, position_pct, duration, unrealized_pnl
@@ -304,7 +186,6 @@ class AMMEnvironment(gym.Env):
         return base_dim + global_features
 
     def _calculate_normalization_params(self) -> None:
-        """Calculate mean and std for state normalization."""
         # Collect statistics from data
         self.norm_mean = {}
         self.norm_std = {}
@@ -354,6 +235,21 @@ class AMMEnvironment(gym.Env):
         self.episode_rewards = []
         self.episode_actions = []
 
+    def get_valid_actions(self) -> list:
+        valid = [0]  # Hold always valid
+
+        if self.available_capital >= self.min_position_size:
+            valid += [1, 2, 3]
+
+        has_position = any(
+            self.positions[i]["liquidity"] >= self.min_position_size  # was >
+            for i in range(self.num_pools)
+        )
+        if has_position:
+            valid += [4, 5, 6]
+
+        return valid
+
     def seed(self, seed: Optional[int] = None) -> List[int]:
         """Set random seed for reproducibility."""
         self.np_random = np.random.RandomState(seed)
@@ -362,13 +258,6 @@ class AMMEnvironment(gym.Env):
     def reset(
         self, seed: Optional[int] = None, options: Optional[Dict] = None
     ) -> Tuple[np.ndarray, Dict]:
-        """
-        Reset the environment to start a new episode.
-
-        Returns:
-            state: Initial state observation
-            info: Additional information dictionary
-        """
         super().reset(seed=seed)
 
         # Reset state variables
@@ -376,8 +265,8 @@ class AMMEnvironment(gym.Env):
 
         # Set episode start index
         if self.random_start:
-            self.episode_start_idx = self.np_random.randint(
-                self.min_start_idx, self.max_start_idx
+            self.episode_start_idx = random.randint(
+                self.min_start_idx, self.max_start_idx -1
             )
         else:
             self.episode_start_idx = self.min_start_idx
@@ -394,19 +283,6 @@ class AMMEnvironment(gym.Env):
         return state, info
 
     def step(self, action: np.ndarray) -> Tuple[np.ndarray, float, bool, bool, Dict]:
-        """
-        Execute one timestep in the environment.
-
-        Args:
-            action: Action to take
-
-        Returns:
-            next_state: Next state observation
-            reward: Reward for this step
-            terminated: Whether episode ended naturally
-            truncated: Whether episode was truncated
-            info: Additional information dictionary
-        """
         # Parse and validate action
         pool_idx, action_type, action_amount = self._parse_action(action)
 
@@ -465,14 +341,6 @@ class AMMEnvironment(gym.Env):
         return next_state, reward, terminated, truncated, info
 
     def _parse_action(self, action: np.ndarray) -> Tuple[int, str, float]:
-        """
-        Parse action into pool index, action type, and amount.
-
-        Returns:
-            pool_idx: Which pool to act on
-            action_type: 'hold', 'add', or 'remove'
-            action_amount: Percentage of capital/liquidity
-        """
         if self.action_type == "discrete":
             if self.num_pools == 1:
                 pool_idx = 0
@@ -484,9 +352,9 @@ class AMMEnvironment(gym.Env):
             # Map discrete action to type and amount
             action_map = {
                 0: ("hold", 0.0),
-                1: ("add", 0.25),
-                2: ("add", 0.50),
-                3: ("add", 1.00),
+                1: ("add", 0.1),
+                2: ("add", 0.2),
+                3: ("add", 0.33),
                 4: ("remove", 0.25),
                 5: ("remove", 0.50),
                 6: ("remove", 1.00),
@@ -513,12 +381,6 @@ class AMMEnvironment(gym.Env):
     def _execute_action(
         self, pool_idx: int, action_type: str, action_amount: float
     ) -> bool:
-        """
-        Execute the action and update positions.
-
-        Returns:
-            action_valid: Whether the action was valid and executed
-        """
         if action_type == "hold":
             return True
 
@@ -526,107 +388,48 @@ class AMMEnvironment(gym.Env):
         current_price = self.data.iloc[current_data_idx]["price"]
 
         if action_type == "add":
-            # Calculate amount to add
-            amount_to_add = self.available_capital * action_amount
+            amount_to_invest = self.available_capital * action_amount
 
-            # Check constraints
-            if amount_to_add < self.min_position_size:
-                return False
+            # Constraint check
+            if amount_to_invest < self.min_position_size:
+                return True  # silently treat as hold, no penalty
 
-            if amount_to_add > self.available_capital:
-                amount_to_add = self.available_capital
-
-            # Deduct percentage transaction cost (e.g. 0.003 = 0.3%)
-            tx_cost = amount_to_add * self.transaction_cost
-            amount_to_add -= tx_cost
+            amount_to_invest = min(amount_to_invest, self.available_capital)
+            tx_cost = amount_to_invest * self.transaction_cost
+            amount_to_add = amount_to_invest - tx_cost  # what actually enters the position
 
             if amount_to_add <= 0:
                 return False
 
-            # Update position
+            # Update position tracking
             if self.positions[pool_idx]["liquidity"] == 0:
-                # New position
                 self.positions[pool_idx]["entry_price"] = current_price
-                self.positions[pool_idx]["entry_reserve0"] = self.data.iloc[
-                    current_data_idx
-                ]["reserve0"]
-                self.positions[pool_idx]["entry_reserve1"] = self.data.iloc[
-                    current_data_idx
-                ]["reserve1"]
+                self.positions[pool_idx]["entry_reserve0"] = self.data.iloc[current_data_idx]["reserve0"]
+                self.positions[pool_idx]["entry_reserve1"] = self.data.iloc[current_data_idx]["reserve1"]
                 self.positions[pool_idx]["entry_timestep"] = self.current_step
             else:
-                # Adding to existing position - weighted average entry price
                 current_liquidity = self.positions[pool_idx]["liquidity"]
                 old_entry = self.positions[pool_idx]["entry_price"]
-                new_entry = (
-                    old_entry * current_liquidity + current_price * amount_to_add
-                ) / (current_liquidity + amount_to_add)
+                new_entry = (old_entry * current_liquidity + current_price * amount_to_add) / \
+                            (current_liquidity + amount_to_add)
                 self.positions[pool_idx]["entry_price"] = new_entry
 
             self.positions[pool_idx]["liquidity"] += amount_to_add
-            self.available_capital -= amount_to_add + tx_cost
-
+            self.available_capital -= amount_to_invest  # full intended amount leaves capital
             return True
 
         elif action_type == "remove":
-            # Calculate amount to remove
             current_liquidity = self.positions[pool_idx]["liquidity"]
             amount_to_remove = current_liquidity * action_amount
 
-            # Check constraints
-            if (
-                amount_to_remove < self.min_position_size
-                and amount_to_remove < current_liquidity
-            ):
-                return False
-
-            if amount_to_remove > current_liquidity:
-                amount_to_remove = current_liquidity
-
-            # Update position
-            self.positions[pool_idx]["liquidity"] -= amount_to_remove
-
-            # Add liquidity value back to capital (minus IL and plus fees)
-            position_value = self._calculate_position_value(pool_idx, current_data_idx)
-            value_returned = position_value * (
-                amount_to_remove / (current_liquidity + 1e-8)
-            )
-
-            # Only deduct percentage transaction cost from value returned.
-            # This prevents the agent bleeding capital on tiny/zero-value removes.
-            tx_cost = value_returned * self.transaction_cost
-            self.available_capital += max(value_returned - tx_cost, 0.0)
-
-            # Reset entry if fully closed
-            if self.positions[pool_idx]["liquidity"] < 1e-6:
-                self.positions[pool_idx]["liquidity"] = 0.0
-                self.positions[pool_idx]["entry_price"] = 0.0
-                self.positions[pool_idx]["fees_accumulated"] = 0.0
-
-            return True
-
-        return False
+            if amount_to_remove < self.min_position_size:
+                if amount_to_remove >= current_liquidity * 0.99:
+                    # Close to full removal — just close the whole position
+                    amount_to_remove = current_liquidity
+                else:
+                    return True  # treat as hold, no penalty
 
     def _calculate_fees(self, data_idx: int) -> float:
-        """
-        Calculate fees earned at the current timestep.
-
-        Fee model
-        ---------
-        All quantities are in USD (after unit conversion in
-        ``_calculate_derived_features``).
-
-          agent_share = agent_liquidity_usd / total_pool_liquidity_usd
-
-          fees = volume_usd * fee_tier * agent_share
-
-        ``total_pool_liquidity_usd`` is the cumulative gross pool size
-        derived from total_liquidity_added columns, giving a realistic
-        denominator that reflects the full pool rather than just the
-        net per-window liquidity change.
-
-        ``agent_share`` is clamped to [0, 1] as a safety guard.
-        """
         total_fees = 0.0
 
         row = self.data.iloc[data_idx]
@@ -647,24 +450,26 @@ class AMMEnvironment(gym.Env):
         return total_fees
 
     def _calculate_impermanent_loss(self, data_idx: int) -> float:
-        """Calculate impermanent loss for all positions."""
         total_il = 0.0
 
         for pool_idx in range(self.num_pools):
             if self.positions[pool_idx]["liquidity"] > 0:
                 entry_price = self.positions[pool_idx]["entry_price"]
                 current_price = self.data.iloc[data_idx]["price"]
+                prev_price = self.data.iloc[data_idx - 1]["price"] if data_idx > 0 else current_price
 
                 if entry_price > 0:
-                    # IL formula: 2*sqrt(P_current/P_entry) / (1 + P_current/P_entry) - 1
-                    price_ratio = current_price / entry_price
-                    il_percentage = 2 * np.sqrt(price_ratio) / (1 + price_ratio) - 1
+                    # IL at current price
+                    pr_now  = current_price / entry_price
+                    il_now  = abs(2 * np.sqrt(pr_now)  / (1 + pr_now)  - 1)
 
-                    # Apply to position size
-                    il_amount = (
-                        abs(il_percentage) * self.positions[pool_idx]["liquidity"]
-                    )
-                    total_il += il_amount
+                    # IL at previous price
+                    pr_prev = prev_price / entry_price
+                    il_prev = abs(2 * np.sqrt(pr_prev) / (1 + pr_prev) - 1)
+
+                    # Only charge the *change* in IL this step
+                    il_delta = max(il_now - il_prev, 0.0)
+                    total_il += il_delta * self.positions[pool_idx]["liquidity"]
 
         return total_il
 
@@ -674,7 +479,7 @@ class AMMEnvironment(gym.Env):
 
         for pool_idx in range(self.num_pools):
             if self.positions[pool_idx]["liquidity"] > 0:
-                volatility = self.data.iloc[data_idx]["volatility_5"]
+                volatility = min(self.data.iloc[data_idx]["volatility_5"], 0.05) 
                 position_size = self.positions[pool_idx]["liquidity"]
 
                 penalty = self.volatility_penalty_coef * volatility * position_size
@@ -682,43 +487,29 @@ class AMMEnvironment(gym.Env):
 
         return total_penalty
 
-    def _calculate_reward(
-        self, fees: float, il: float, volatility_penalty: float, action_valid: bool
-    ) -> float:
-        raw = self.fee_weight * fees - self.il_weight * il - volatility_penalty
+    def _calculate_reward(self, fees, il, volatility_penalty, action_valid):
+        raw = self.fee_weight * fees - self.il_weight * il
 
-        reward = raw / self.initial_capital  # normalize
+        total_deployed = sum(self.positions[i]["liquidity"] for i in range(self.num_pools))
+        if total_deployed > 0:
+            fee_efficiency = fees / (total_deployed / self.initial_capital + 1e-8)
+        else:
+            fee_efficiency = 0.0
+
+        reward = (raw / self.initial_capital) + 0.0001 * fee_efficiency
 
         if not action_valid:
-            reward -= 0.01
+            reward -= 0.001
 
         return reward
 
     def _calculate_position_value(self, pool_idx: int, data_idx: int) -> float:
-        """Calculate current value of a position."""
         if self.positions[pool_idx]["liquidity"] == 0:
             return 0.0
-
-        # Value = initial liquidity - IL + accumulated fees
+        # Position value is principal + fees (IL already penalised via reward each step)
         initial_value = self.positions[pool_idx]["liquidity"]
-
-        # Calculate IL
-        entry_price = self.positions[pool_idx]["entry_price"]
-        current_price = self.data.iloc[data_idx]["price"]
-
-        if entry_price > 0:
-            price_ratio = current_price / entry_price
-            il_percentage = 2 * np.sqrt(price_ratio) / (1 + price_ratio) - 1
-            il_amount = abs(il_percentage) * initial_value
-        else:
-            il_amount = 0.0
-
-        # Add fees
         fees = self.positions[pool_idx]["fees_accumulated"]
-
-        position_value = initial_value - il_amount + fees
-
-        return max(0.0, position_value)
+        return max(0.0, initial_value + fees)  # ✅ don't subtract IL again
 
     def _calculate_total_value(self) -> float:
         """Calculate total portfolio value."""
@@ -732,7 +523,6 @@ class AMMEnvironment(gym.Env):
         return total_value
 
     def _update_position_tracking(self, data_idx: int) -> None:
-        """Update position tracking information."""
         # Update duration for all open positions
         for pool_idx in range(self.num_pools):
             if self.positions[pool_idx]["liquidity"] > 0:
@@ -747,7 +537,7 @@ class AMMEnvironment(gym.Env):
 
         # Terminate if agent is bankrupt
         total_value = self._calculate_total_value()
-        if total_value < self.min_position_size:
+        if total_value < self.initial_capital * 0.5:  # terminate at 50% loss, not 99%
             return True
 
         return False
