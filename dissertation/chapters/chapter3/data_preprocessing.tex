@@ -1,6 +1,6 @@
 \section{Data Preprocessing}
 
-Raw event data requires substantial transformation before serving as meaningful input to any downstream application. Events are returned in contract-native units with token-specific decimal encodings and heterogenous field schemas, with no guaranteed temporal aggregation across fixed block intervals. A dedicated preprocessing pipeline is necessary to unify event types, normalise quantities, and derive higher-order features from raw state variables; ensuring that the RL environment operates exclusively on validated, semantically consistent inputs.
+Raw event data requires substantial transformation before serving as meaningful input to any downstream application. Events are returned in contract-native units with token-specific decimal encodings and heterogenous field schemas, with no guaranteed temporal aggregation across fixed block intervals. A dedicated preprocessing pipeline is necessary to ensure that the RL environment operates exclusively on validated, semantically consistent inputs.
 
 The pipeline is implemented in C++ rather than a higher-level language, motivated by the computational demands of maintaining running pool state across hundreds of thousands of sequential records, where memory layout and computational efficiency are material concerns. A dataset combining all event types is exported in CSV format, preserving a clean boundary between the data engineering and Python-based modelling components.
 
