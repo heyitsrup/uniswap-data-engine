@@ -1,26 +1,54 @@
+"""
+environment.py — Gymnasium / SB3-PPO-compatible environment for
+Uniswap V3 AMM liquidity provision.
+
+Action space: Discrete(7) — natively supported by SB3 PPO.
+  0 = Hold
+  1 = Add 10% of available capital
+  2 = Add 20% of available capital
+  3 = Add 33% of available capital
+  4 = Remove 25% of position
+  5 = Remove 50% of position
+  6 = Remove 100% of position
+
+Observation space: Box(float32, shape=(24,))
+  12 market features (normalised z-score)
+   4 engineered features from C++ engine (Table 3.1)
+   4 agent position features
+   4 global portfolio features
+
+Reward: (fee_weight × fees_earned − il_weight × il_delta) / initial_capital
+        − invalid_action_penalty
+"""
+
+from __future__ import annotations
+
 import numpy as np
 import pandas as pd
 import gymnasium as gym
 from gymnasium import spaces
 from typing import Dict, Tuple, Optional, List
-import random
+
+
+# ---------------------------------------------------------------------------
+# Environment
+# ---------------------------------------------------------------------------
+
 
 class AMMEnvironment(gym.Env):
-    metadata = {"render_modes": ["human"]}
-
     def __init__(
         self,
         data_path: str,
-        initial_capital: float = 10000.0,
-        max_episode_steps: int = 1000,
-        fee_tier: float = 0.003,
+        initial_capital: float = 10_000.0,
+        max_episode_steps: int = 100,
+        fee_tier: float = 0.0005,
         action_type: str = "discrete",
         num_pools: int = 1,
         volatility_penalty_coef: float = 0.1,
         il_weight: float = 1.0,
         fee_weight: float = 1.0,
         normalize_state: bool = True,
-        transaction_cost: float = 0.0,
+        transaction_cost: float = 0.0005,
         min_position_size: float = 100.0,
         lookback_window: int = 20,
         random_start: bool = False,
@@ -28,7 +56,6 @@ class AMMEnvironment(gym.Env):
     ):
         super().__init__()
 
-        # Configuration
         self.initial_capital = initial_capital
         self.max_episode_steps = max_episode_steps
         self.fee_tier = fee_tier
@@ -43,183 +70,157 @@ class AMMEnvironment(gym.Env):
         self.lookback_window = lookback_window
         self.random_start = random_start
 
-        # Set random seed
-        if seed is not None:
-            self.seed(seed)
-
-        # Load data
+        # Load and prepare data
         self._load_data(data_path)
 
-        # Define state space dimensions
+        # Observation space
         self.state_dim = self._calculate_state_dimension()
-
-        # Define observation space
         self.observation_space = spaces.Box(
             low=-np.inf, high=np.inf, shape=(self.state_dim,), dtype=np.float32
         )
 
-        # Define action space
-        if self.action_type == "discrete":
-            # Actions: 0=hold, 1=add_25%, 2=add_50%, 3=add_100%,
-            #          4=remove_25%, 5=remove_50%, 6=remove_100%
-            self.action_space = spaces.Discrete(7 * num_pools if num_pools > 1 else 7)
-        else:  # continuous
-            # Action value in [-1, 1] for each pool
-            self.action_space = spaces.Box(
-                low=-1.0, high=1.0, shape=(num_pools,), dtype=np.float32
-            )
+        self.action_space = spaces.Discrete(7 * num_pools if num_pools > 1 else 7)
 
-        # Initialize state variables
+        # Initialise internal state
         self._reset_state_variables()
 
-        # Calculate normalization parameters if needed
+        # Compute normalisation parameters once from full dataset
         if self.normalize_state:
             self._calculate_normalization_params()
 
+        if seed is not None:
+            self.np_random, _ = gym.utils.seeding.np_random(seed)
+
+    # -----------------------------------------------------------------------
+    # Data loading
+    # -----------------------------------------------------------------------
+
     def _load_data(self, data_path: str) -> None:
         try:
-            self.data = pd.read_csv(data_path)
+            self.data = pd.read_csv(data_path, skipinitialspace=True)
         except Exception as e:
             raise ValueError(f"Failed to load data from {data_path}: {e}")
 
-        # Required columns — matches new C++ engine output schema
-        required_columns = [
-            # Window identity
-            "window_start", "window_end",
-            # Price metrics (metrics_calculator)
-            "twap", "open_price", "close_price", "high_price", "low_price",
-            "median_price", "log_return", "price_range",
-            # Volume metrics (metrics_calculator)
-            "total_volume_token0", "total_volume_token1",
-            "buy_volume_token0", "sell_volume_token0",
-            # Liquidity accounting
-            "num_swaps", "num_liquidity_events", "num_mints", "num_burns",
-            "net_liquidity_token0", "net_liquidity_token1",
-            "total_liquidity_added_token0", "total_liquidity_removed_token0",
-            "total_liquidity_added_token1", "total_liquidity_removed_token1",
-            "tick_range_avg",
-            # Pool state snapshot (pool_state)
-            "current_tick", "current_price",
-            "total_open_positions", "in_range_positions",
-            # Engineered features (feature_engineer — Table 3.1)
-            "rolling_volatility", "trade_flow_imbalance",
-            "liquidity_utilisation", "impermanent_loss",
-        ]
-
-        # Strip whitespace from column names (C++ exporter pads headers)
         self.data.columns = [c.strip() for c in self.data.columns]
+
+        required_columns = [
+            "window_start",
+            "window_end",
+            "twap",
+            "open_price",
+            "close_price",
+            "high_price",
+            "low_price",
+            "median_price",
+            "log_return",
+            "price_range",
+            "total_volume_token0",
+            "total_volume_token1",
+            "buy_volume_token0",
+            "sell_volume_token0",
+            "num_swaps",
+            "num_liquidity_events",
+            "num_mints",
+            "num_burns",
+            "net_liquidity_token0",
+            "net_liquidity_token1",
+            "total_liquidity_added_token0",
+            "total_liquidity_removed_token0",
+            "total_liquidity_added_token1",
+            "total_liquidity_removed_token1",
+            "tick_range_avg",
+            "current_tick",
+            "current_price",
+            "total_open_positions",
+            "in_range_positions",
+            "rolling_volatility",
+            "trade_flow_imbalance",
+            "liquidity_utilisation",
+            "impermanent_loss",
+        ]
 
         missing = [c for c in required_columns if c not in self.data.columns]
         if missing:
             raise ValueError(f"Missing required columns: {missing}")
 
         self.data = self.data.sort_values("window_start").reset_index(drop=True)
-
-        # only compute derived if missing
         self._calculate_derived_features()
 
         self.min_start_idx = self.lookback_window
-        self.max_start_idx = len(self.data) - self.max_episode_steps - 1
 
-        if self.max_start_idx <= self.min_start_idx:
-            raise ValueError("Not enough rows for episode length")
+        self.max_start_idx = max(
+            self.min_start_idx,
+            len(self.data) - self.max_episode_steps - 1,
+        )
 
     def _calculate_derived_features(self) -> None:
-        self.data.columns = [c.strip() for c in self.data.columns]
-
-        # ------------------------------------------------------------------
-        # Price: close_price is token1-per-token0 (USDC-per-ETH in raw units).
-        # Invert to get USD-per-ETH (human-readable price).
-        # twap is used for fee calculations; close_price drives IL and state.
-        # ------------------------------------------------------------------
+        # --- Price (USD per ETH: invert the token1/token0 ratio) ---
         raw_price = self.data["close_price"].replace(0, np.nan)
         self.data["price"] = (1.0 / raw_price).ffill().bfill().fillna(0)
 
-        # twap-based price for fee income calculation (more stable than spot)
         raw_twap = self.data["twap"].replace(0, np.nan)
         self.data["price_twap"] = (1.0 / raw_twap).ffill().bfill().fillna(0)
 
-        # ------------------------------------------------------------------
-        # Volume: total_volume_token0 is in USDC units — use directly.
-        # ------------------------------------------------------------------
+        # --- Volume: token0 (USDC) used directly ---
         self.data["volume"] = self.data["total_volume_token0"]
 
-        # ------------------------------------------------------------------
-        # Pool TVL: fixed realistic estimate for USDC/ETH 0.05% pool.
-        # ~$200M is conservative for this pool historically.
-        # ------------------------------------------------------------------
+        # --- Pool TVL: realistic fixed estimate for USDC/ETH 0.05% pool ---
         REALISTIC_TVL = 200_000_000
         self.data["total_pool_liquidity_usd"] = REALISTIC_TVL
         self.data["reserve0"] = REALISTIC_TVL / 2
         self.data["reserve1"] = REALISTIC_TVL / 2
-        self.data["reserve_ratio"] = 1.0  # fixed 50/50 split assumption
+        self.data["reserve_ratio"] = 1.0
 
-        # Fee sanity check
         avg_vol = self.data["volume"].mean()
-        agent_share = 10000 / REALISTIC_TVL
-        fee_per_step = avg_vol * 0.0005 * agent_share
+        agent_share = self.initial_capital / REALISTIC_TVL
+        fee_per_step = avg_vol * self.fee_tier * agent_share
         print(f"[Fee check] Avg volume:              ${avg_vol:,.0f}")
-        print(f"[Fee check] Agent share ($10k pos):  {agent_share*100:.4f}%")
+        print(
+            f"[Fee check] Agent share (${self.initial_capital:.0f} pos):  {agent_share*100:.4f}%"
+        )
         print(f"[Fee check] Fee per step:            ${fee_per_step:.4f}")
         print(f"[Fee check] Est. fees/episode(100s): ${fee_per_step*100:.2f}")
 
-        # ------------------------------------------------------------------
-        # Rolling price features — derived from inverted price series.
-        # These supplement the engineered features from the C++ engine.
-        # ------------------------------------------------------------------
-        price  = self.data["price"]
+        # --- Rolling price-based features ---
+        price = self.data["price"]
         volume = self.data["volume"]
 
-        self.data["price_change_1"]  = price.pct_change(1)
-        self.data["price_change_5"]  = price.pct_change(5)
+        self.data["price_change_1"] = price.pct_change(1)
+        self.data["price_change_5"] = price.pct_change(5)
         self.data["price_change_20"] = price.pct_change(20)
-        self.data["volume_ma_5"]     = volume.rolling(5).mean()
-        self.data["volume_ma_20"]    = volume.rolling(20).mean()
+        self.data["volume_ma_5"] = volume.rolling(5).mean()
+        self.data["volume_ma_20"] = volume.rolling(20).mean()
 
-        # volatility_5 / volatility_20: rolling std of price returns.
-        # Note: rolling_volatility from the engine is the primary volatility
-        # signal used in the engineered feature state. These rolling columns
-        # are kept for backward compatibility with the normalisation pipeline.
         price_returns = price.pct_change()
-        self.data["volatility_5"]  = price_returns.rolling(5).std()
+        self.data["volatility_5"] = price_returns.rolling(5).std()
         self.data["volatility_20"] = price_returns.rolling(20).std()
 
-        # ------------------------------------------------------------------
-        # Engineered features from the C++ engine (Table 3.1).
-        # These are already present in the CSV — just ensure they are clean.
-        # ------------------------------------------------------------------
-        # rolling_volatility: clip to reasonable range (handles warm-up zeros)
+        # --- Clean C++ engineered features ---
         self.data["rolling_volatility"] = self.data["rolling_volatility"].clip(lower=0)
-
-        # trade_flow_imbalance: already in [-1, 1] from engine
         self.data["trade_flow_imbalance"] = self.data["trade_flow_imbalance"].clip(-1, 1)
-
-        # liquidity_utilisation: already in [0, 1] from engine
         self.data["liquidity_utilisation"] = self.data["liquidity_utilisation"].clip(0, 1)
-
-        # impermanent_loss: already <= 0 from engine; take absolute value
-        # so the state vector has a non-negative loss magnitude signal
         self.data["impermanent_loss_abs"] = self.data["impermanent_loss"].abs()
 
         self.data = self.data.bfill().fillna(0)
 
+    # -----------------------------------------------------------------------
+    # State dimension
+    # -----------------------------------------------------------------------
+
     def _calculate_state_dimension(self) -> int:
         dim_per_pool = (
-            12  # market features: reserve0/1, reserve_ratio, price, price_change×3,
-                #                   volume, volume_ma×2, volatility_5
-            + 4  # engineered features (Table 3.1): rolling_vol, imbalance, utilisation, IL
-            + 4  # agent position: liquidity_norm, position_pct, duration, unrealized_pnl
+            12  # market features
+            + 4  # engineered features (Table 3.1)
+            + 4  # agent position features
         )
+        return dim_per_pool * self.num_pools + 4  # + 4 global features
 
-        base_dim = dim_per_pool * self.num_pools
-        global_features = 4  # available_capital, total_value, timestep, utilization
-
-        return base_dim + global_features
+    # -----------------------------------------------------------------------
+    # Normalisation — computed once, applied in _get_state
+    # -----------------------------------------------------------------------
 
     def _calculate_normalization_params(self) -> None:
-        # Collect statistics from data
-        self.norm_mean = {}
-        self.norm_std = {}
+        self.norm_params: Dict[str, Tuple[float, float]] = {}
 
         feature_columns = [
             "reserve0",
@@ -237,19 +238,32 @@ class AMMEnvironment(gym.Env):
         ]
 
         for col in feature_columns:
-            self.norm_mean[col] = self.data[col].mean()
-            self.norm_std[col] = self.data[col].std() + 1e-8
+            mean = float(self.data[col].mean())
+            std = float(self.data[col].std()) + 1e-8
+            self.norm_params[col] = (mean, std)
+
+    def _normalise(self, col: str, value: float) -> float:
+        if (
+            not self.normalize_state
+            or not hasattr(self, "norm_params")
+            or col not in self.norm_params
+        ):
+            return value
+        mean, std = self.norm_params[col]
+        return (value - mean) / std
+
+    # -----------------------------------------------------------------------
+    # Internal state reset
+    # -----------------------------------------------------------------------
 
     def _reset_state_variables(self) -> None:
-        """Reset all state tracking variables."""
         self.current_step = 0
-        self.episode_start_idx = 0
+        self.episode_start_idx = getattr(self, "min_start_idx", 0)
         self.available_capital = self.initial_capital
         self.total_fees_earned = 0.0
         self.total_il_incurred = 0.0
         self.total_volatility_penalty = 0.0
 
-        # Position tracking per pool
         self.positions = {
             i: {
                 "liquidity": 0.0,
@@ -262,100 +276,67 @@ class AMMEnvironment(gym.Env):
             for i in range(self.num_pools)
         }
 
-        # Episode tracking
         self.episode_rewards = []
         self.episode_actions = []
 
-    def get_valid_actions(self) -> list:
-        valid = [0]  # Hold always valid
-
-        if self.available_capital >= self.min_position_size:
-            valid += [1, 2, 3]
-
-        has_position = any(
-            self.positions[i]["liquidity"] >= self.min_position_size  # was >
-            for i in range(self.num_pools)
-        )
-        if has_position:
-            valid += [4, 5, 6]
-
-        return valid
-
-    def seed(self, seed: Optional[int] = None) -> List[int]:
-        """Set random seed for reproducibility."""
-        self.np_random = np.random.RandomState(seed)
-        return [seed]
+    # -----------------------------------------------------------------------
+    # Gymnasium API
+    # -----------------------------------------------------------------------
 
     def reset(
-        self, seed: Optional[int] = None, options: Optional[Dict] = None
+        self,
+        seed: Optional[int] = None,
+        options: Optional[Dict] = None,
     ) -> Tuple[np.ndarray, Dict]:
+        # Gymnasium >=0.26: super().reset(seed=...) seeds self.np_random
         super().reset(seed=seed)
 
-        # Reset state variables
         self._reset_state_variables()
 
-        # Set episode start index
         if self.random_start:
-            self.episode_start_idx = random.randint(
-                self.min_start_idx, self.max_start_idx -1
+            self.episode_start_idx = int(
+                self.np_random.integers(self.min_start_idx, self.max_start_idx)
             )
         else:
             self.episode_start_idx = self.min_start_idx
 
-        # Get initial state
-        state = self._get_state()
-
+        obs = self._get_state()
         info = {
             "episode_start_idx": self.episode_start_idx,
             "available_capital": self.available_capital,
             "total_value": self._calculate_total_value(),
         }
+        return obs, info
 
-        return state, info
-
-    def step(self, action: np.ndarray) -> Tuple[np.ndarray, float, bool, bool, Dict]:
-        # Parse and validate action
+    def step(self, action: int) -> Tuple[np.ndarray, float, bool, bool, Dict]:
         pool_idx, action_type, action_amount = self._parse_action(action)
-
-        # Execute action and track invalid actions
         action_valid = self._execute_action(pool_idx, action_type, action_amount)
 
-        # Move to next timestep
         self.current_step += 1
         current_data_idx = self.episode_start_idx + self.current_step
 
-        # Calculate fees earned this step
         fees_this_step = self._calculate_fees(current_data_idx)
-        self.total_fees_earned += fees_this_step
-
-        # Calculate impermanent loss for all positions
         il_this_step = self._calculate_impermanent_loss(current_data_idx)
-        self.total_il_incurred += il_this_step
-
-        # Calculate volatility penalty
         volatility_penalty = self._calculate_volatility_penalty(current_data_idx)
+
+        self.total_fees_earned += fees_this_step
+        self.total_il_incurred += il_this_step
         self.total_volatility_penalty += volatility_penalty
 
-        # Calculate reward
         reward = self._calculate_reward(
             fees_this_step, il_this_step, volatility_penalty, action_valid
         )
 
-        # Update position tracking
         self._update_position_tracking(current_data_idx)
 
-        # Check if episode is done
         terminated = self._check_termination(current_data_idx)
         truncated = self.current_step >= self.max_episode_steps
 
-        # Get next state
         next_state = self._get_state()
 
-        # Track episode data
         self.episode_rewards.append(reward)
         self.episode_actions.append(action)
 
-        # Build info dictionary
         info = {
             "current_step": self.current_step,
             "available_capital": self.available_capital,
@@ -371,42 +352,28 @@ class AMMEnvironment(gym.Env):
 
         return next_state, reward, terminated, truncated, info
 
-    def _parse_action(self, action: np.ndarray) -> Tuple[int, str, float]:
-        if self.action_type == "discrete":
-            if self.num_pools == 1:
-                pool_idx = 0
-                action_idx = action
-            else:
-                pool_idx = action // 7
-                action_idx = action % 7
+    # -----------------------------------------------------------------------
+    # Action parsing & execution
+    # -----------------------------------------------------------------------
 
-            # Map discrete action to type and amount
-            action_map = {
-                0: ("hold", 0.0),
-                1: ("add", 0.1),
-                2: ("add", 0.2),
-                3: ("add", 0.33),
-                4: ("remove", 0.25),
-                5: ("remove", 0.50),
-                6: ("remove", 1.00),
-            }
+    def _parse_action(self, action: int) -> Tuple[int, str, float]:
+        if self.num_pools == 1:
+            pool_idx = 0
+            action_idx = int(action)
+        else:
+            pool_idx = int(action) // 7
+            action_idx = int(action) % 7
 
-            action_type, action_amount = action_map[action_idx]
-
-        else:  # continuous
-            pool_idx = 0 if self.num_pools == 1 else np.argmax(np.abs(action))
-            action_value = action[pool_idx] if self.num_pools > 1 else action[0]
-
-            if action_value > 0:
-                action_type = "add"
-                action_amount = abs(action_value)
-            elif action_value < 0:
-                action_type = "remove"
-                action_amount = abs(action_value)
-            else:
-                action_type = "hold"
-                action_amount = 0.0
-
+        action_map = {
+            0: ("hold", 0.00),
+            1: ("add", 0.10),
+            2: ("add", 0.20),
+            3: ("add", 0.33),
+            4: ("remove", 0.25),
+            5: ("remove", 0.50),
+            6: ("remove", 1.00),
+        }
+        action_type, action_amount = action_map[action_idx]
         return pool_idx, action_type, action_amount
 
     def _execute_action(
@@ -416,350 +383,325 @@ class AMMEnvironment(gym.Env):
             return True
 
         current_data_idx = self.episode_start_idx + self.current_step
-        current_price = self.data.iloc[current_data_idx]["price"]
+        current_price = float(self.data.iloc[current_data_idx]["price"])
 
         if action_type == "add":
             amount_to_invest = self.available_capital * action_amount
 
-            # Constraint check
             if amount_to_invest < self.min_position_size:
-                return True  # silently treat as hold, no penalty
+                return True  # treat as hold — not enough capital, no penalty
 
             amount_to_invest = min(amount_to_invest, self.available_capital)
             tx_cost = amount_to_invest * self.transaction_cost
-            amount_to_add = amount_to_invest - tx_cost  # what actually enters the position
+            amount_net = amount_to_invest - tx_cost
 
-            if amount_to_add <= 0:
+            if amount_net <= 0:
                 return False
 
-            # Update position tracking
-            if self.positions[pool_idx]["liquidity"] == 0:
-                self.positions[pool_idx]["entry_price"] = current_price
-                self.positions[pool_idx]["entry_reserve0"] = self.data.iloc[current_data_idx]["reserve0"]
-                self.positions[pool_idx]["entry_reserve1"] = self.data.iloc[current_data_idx]["reserve1"]
-                self.positions[pool_idx]["entry_timestep"] = self.current_step
+            pos = self.positions[pool_idx]
+            if pos["liquidity"] == 0:
+                pos["entry_price"] = current_price
+                pos["entry_reserve0"] = float(
+                    self.data.iloc[current_data_idx]["reserve0"]
+                )
+                pos["entry_reserve1"] = float(
+                    self.data.iloc[current_data_idx]["reserve1"]
+                )
+                pos["entry_timestep"] = self.current_step
             else:
-                current_liquidity = self.positions[pool_idx]["liquidity"]
-                old_entry = self.positions[pool_idx]["entry_price"]
-                new_entry = (old_entry * current_liquidity + current_price * amount_to_add) / \
-                            (current_liquidity + amount_to_add)
-                self.positions[pool_idx]["entry_price"] = new_entry
+                # VWAP blended entry price
+                old_liq = pos["liquidity"]
+                pos["entry_price"] = (
+                    pos["entry_price"] * old_liq + current_price * amount_net
+                ) / (old_liq + amount_net)
 
-            self.positions[pool_idx]["liquidity"] += amount_to_add
-            self.available_capital -= amount_to_invest  # full intended amount leaves capital
+            pos["liquidity"] += amount_net
+            self.available_capital -= amount_to_invest
             return True
 
         elif action_type == "remove":
-            current_liquidity = self.positions[pool_idx]["liquidity"]
+            pos = self.positions[pool_idx]
+            current_liquidity = pos["liquidity"]
             amount_to_remove = current_liquidity * action_amount
 
             if amount_to_remove < self.min_position_size:
                 if amount_to_remove >= current_liquidity * 0.99:
-                    # Close to full removal — just close the whole position
+                    # Near-full removal — close the whole position cleanly
                     amount_to_remove = current_liquidity
                 else:
-                    return True  # treat as hold, no penalty
+                    return True  # treat as hold — removal too small, no penalty
+
+            tx_cost = amount_to_remove * self.transaction_cost
+            amount_returned = amount_to_remove - tx_cost
+
+            pos["liquidity"] -= amount_to_remove
+            self.available_capital += amount_returned
+
+            if pos["liquidity"] < 1e-6:
+                # Fully closed — reset position state
+                pos["liquidity"] = 0.0
+                pos["entry_price"] = 0.0
+                pos["entry_timestep"] = 0
+                pos["fees_accumulated"] = 0.0
+
+            return True
+
+        # Should never reach here
+        return False
+
+    # -----------------------------------------------------------------------
+    # Reward components
+    # -----------------------------------------------------------------------
 
     def _calculate_fees(self, data_idx: int) -> float:
         total_fees = 0.0
-
         row = self.data.iloc[data_idx]
-        volume_usd = row["volume"]
-        pool_liquidity_usd = row["total_pool_liquidity_usd"]
+        volume_usd = float(row["volume"])
+        pool_liquidity_usd = float(row["total_pool_liquidity_usd"])
 
         for pool_idx in range(self.num_pools):
-            if self.positions[pool_idx]["liquidity"] > 0 and pool_liquidity_usd > 0:
-                agent_share = min(
-                    self.positions[pool_idx]["liquidity"] / pool_liquidity_usd,
-                    1.0,
-                )
+            liq = self.positions[pool_idx]["liquidity"]
+            if liq > 0 and pool_liquidity_usd > 0:
+                agent_share = min(liq / pool_liquidity_usd, 1.0)
                 fees = volume_usd * self.fee_tier * agent_share
-
                 self.positions[pool_idx]["fees_accumulated"] += fees
                 total_fees += fees
 
         return total_fees
 
     def _calculate_impermanent_loss(self, data_idx: int) -> float:
+        """
+        Step-wise IL delta: only the *change* in IL from the previous step
+        is charged, preventing double-counting of accumulated IL.
+        """
         total_il = 0.0
 
         for pool_idx in range(self.num_pools):
-            if self.positions[pool_idx]["liquidity"] > 0:
-                entry_price = self.positions[pool_idx]["entry_price"]
-                current_price = self.data.iloc[data_idx]["price"]
-                prev_price = self.data.iloc[data_idx - 1]["price"] if data_idx > 0 else current_price
+            pos = self.positions[pool_idx]
+            if pos["liquidity"] > 0:
+                entry_price = pos["entry_price"]
+                current_price = float(self.data.iloc[data_idx]["price"])
+                prev_price = float(
+                    self.data.iloc[data_idx - 1]["price"]
+                    if data_idx > 0
+                    else current_price
+                )
 
                 if entry_price > 0:
-                    # IL at current price
-                    pr_now  = current_price / entry_price
-                    il_now  = abs(2 * np.sqrt(pr_now)  / (1 + pr_now)  - 1)
-
-                    # IL at previous price
+                    pr_now = current_price / entry_price
                     pr_prev = prev_price / entry_price
+                    il_now = abs(2 * np.sqrt(pr_now) / (1 + pr_now) - 1)
                     il_prev = abs(2 * np.sqrt(pr_prev) / (1 + pr_prev) - 1)
-
-                    # Only charge the *change* in IL this step
                     il_delta = max(il_now - il_prev, 0.0)
-                    total_il += il_delta * self.positions[pool_idx]["liquidity"]
+                    total_il += il_delta * pos["liquidity"]
 
         return total_il
 
     def _calculate_volatility_penalty(self, data_idx: int) -> float:
-        """Calculate penalty based on volatility exposure."""
         total_penalty = 0.0
-
         for pool_idx in range(self.num_pools):
-            if self.positions[pool_idx]["liquidity"] > 0:
-                volatility = min(self.data.iloc[data_idx]["volatility_5"], 0.05) 
-                position_size = self.positions[pool_idx]["liquidity"]
-
-                penalty = self.volatility_penalty_coef * volatility * position_size
-                total_penalty += penalty
-
+            liq = self.positions[pool_idx]["liquidity"]
+            if liq > 0:
+                volatility = min(float(self.data.iloc[data_idx]["volatility_5"]), 0.05)
+                total_penalty += self.volatility_penalty_coef * volatility * liq
         return total_penalty
 
-    def _calculate_reward(self, fees, il, volatility_penalty, action_valid):
+    def _calculate_reward(
+        self,
+        fees: float,
+        il: float,
+        volatility_penalty: float,
+        action_valid: bool,
+    ) -> float:
         raw = self.fee_weight * fees - self.il_weight * il
 
-        total_deployed = sum(self.positions[i]["liquidity"] for i in range(self.num_pools))
-        if total_deployed > 0:
-            fee_efficiency = fees / (total_deployed / self.initial_capital + 1e-8)
-        else:
-            fee_efficiency = 0.0
+        total_deployed = sum(
+            self.positions[i]["liquidity"] for i in range(self.num_pools)
+        )
+        fee_efficiency = (
+            fees / (total_deployed / self.initial_capital + 1e-8)
+            if total_deployed > 0
+            else 0.0
+        )
 
         reward = (raw / self.initial_capital) + 0.0001 * fee_efficiency
 
         if not action_valid:
             reward -= 0.001
 
-        return reward
+        return float(reward)
+
+    # -----------------------------------------------------------------------
+    # Portfolio value
+    # -----------------------------------------------------------------------
 
     def _calculate_position_value(self, pool_idx: int, data_idx: int) -> float:
-        if self.positions[pool_idx]["liquidity"] == 0:
+        pos = self.positions[pool_idx]
+        if pos["liquidity"] == 0:
             return 0.0
-        # Position value is principal + fees (IL already penalised via reward each step)
-        initial_value = self.positions[pool_idx]["liquidity"]
-        fees = self.positions[pool_idx]["fees_accumulated"]
-        return max(0.0, initial_value + fees)  # ✅ don't subtract IL again
+        return max(0.0, pos["liquidity"] + pos["fees_accumulated"])
 
     def _calculate_total_value(self) -> float:
-        """Calculate total portfolio value."""
-        total_value = self.available_capital
-
         current_data_idx = self.episode_start_idx + self.current_step
-
+        total = self.available_capital
         for pool_idx in range(self.num_pools):
-            total_value += self._calculate_position_value(pool_idx, current_data_idx)
-
-        return total_value
+            total += self._calculate_position_value(pool_idx, current_data_idx)
+        return total
 
     def _update_position_tracking(self, data_idx: int) -> None:
-        # Update duration for all open positions
-        for pool_idx in range(self.num_pools):
-            if self.positions[pool_idx]["liquidity"] > 0:
-                # Duration is tracked implicitly by entry_timestep
-                pass
+        pass  # duration tracked implicitly via entry_timestep
 
     def _check_termination(self, data_idx: int) -> bool:
-        """Check if episode should terminate."""
-        # Terminate if out of data
         if data_idx >= len(self.data) - 1:
             return True
-
-        # Terminate if agent is bankrupt
-        total_value = self._calculate_total_value()
-        if total_value < self.initial_capital * 0.5:  # terminate at 50% loss, not 99%
+        if self._calculate_total_value() < self.initial_capital * 0.5:
             return True
-
         return False
 
+    # -----------------------------------------------------------------------
+    # State construction
+    # -----------------------------------------------------------------------
+
     def _get_state(self) -> np.ndarray:
-        """Construct the state vector."""
         current_data_idx = self.episode_start_idx + self.current_step
+        state_components: List[float] = []
 
-        state_components = []
+        market_cols = [
+            "reserve0",
+            "reserve1",
+            "reserve_ratio",
+            "price",
+            "price_change_1",
+            "price_change_5",
+            "price_change_20",
+            "volume",
+            "volume_ma_5",
+            "volume_ma_20",
+            "volatility_5",
+            "volatility_20",
+        ]
 
-        # Per-pool features
         for pool_idx in range(self.num_pools):
             row = self.data.iloc[current_data_idx]
 
-            # Pool state features
-            reserve0 = row["reserve0"]
-            reserve1 = row["reserve1"]
-            reserve_ratio = row["reserve_ratio"]
-            price = row["price"]
-            price_change_1 = row["price_change_1"]
-            price_change_5 = row["price_change_5"]
-            price_change_20 = row["price_change_20"]
-            volume = row["volume"]
-            volume_ma_5 = row["volume_ma_5"]
-            volume_ma_20 = row["volume_ma_20"]
-            volatility_5 = row["volatility_5"]
-            volatility_20 = row["volatility_20"]
+            # 12 normalised market features
+            for col in market_cols:
+                state_components.append(self._normalise(col, float(row[col])))
 
-            # Normalize if needed
-            if self.normalize_state:
-                reserve0 = (
-                    reserve0 - self.norm_mean.get("reserve0", 0)
-                ) / self.norm_std.get("reserve0", 1)
-                reserve1 = (
-                    reserve1 - self.norm_mean.get("reserve1", 0)
-                ) / self.norm_std.get("reserve1", 1)
-                reserve_ratio = (
-                    reserve_ratio - self.norm_mean.get("reserve_ratio", 0)
-                ) / self.norm_std.get("reserve_ratio", 1)
-                price = (price - self.norm_mean.get("price", 0)) / self.norm_std.get(
-                    "price", 1
-                )
-                volume = (volume - self.norm_mean.get("volume", 0)) / self.norm_std.get(
-                    "volume", 1
-                )
-
-            # Agent position features
-            liquidity = self.positions[pool_idx]["liquidity"]
-            total_capital = self.initial_capital
-            position_percentage = liquidity / total_capital if total_capital > 0 else 0
-            duration = self.current_step - self.positions[pool_idx]["entry_timestep"]
-            unrealized_pnl = (
-                self._calculate_position_value(pool_idx, current_data_idx) - liquidity
+            # 4 engineered features from the C++ engine (Table 3.1).
+            # Scale ×100 to bring volatility and IL into the same order of
+            # magnitude as the other normalised features (~O(1)).
+            state_components.extend(
+                [
+                    float(row["rolling_volatility"]) * 100,  # Feature 1
+                    float(row["trade_flow_imbalance"]),  # Feature 2
+                    float(row["liquidity_utilisation"]),  # Feature 3
+                    float(row["impermanent_loss_abs"]) * 100,  # Feature 4
+                ]
             )
 
-            # Market feature columns (12) — same as before
-            feature_cols = [
-                "reserve0",
-                "reserve1",
-                "reserve_ratio",
-                "price",
-                "price_change_1",
-                "price_change_5",
-                "price_change_20",
-                "volume",
-                "volume_ma_5",
-                "volume_ma_20",
-                "volatility_5",
-                "volatility_20",
-            ]
+            # 4 agent position features
+            pos = self.positions[pool_idx]
+            liq = pos["liquidity"]
+            unrealized_pnl = (
+                self._calculate_position_value(pool_idx, current_data_idx) - liq
+            )
+            state_components.extend(
+                [
+                    liq / self.initial_capital,
+                    liq
+                    / self.initial_capital,  # position_pct (same scale as liquidity_norm)
+                    (self.current_step - pos["entry_timestep"])
+                    / max(self.max_episode_steps, 1),
+                    unrealized_pnl / self.initial_capital,
+                ]
+            )
 
-            pool_features = [row[c] for c in feature_cols]
-
-            if self.normalize_state:
-                for i, c in enumerate(feature_cols):
-                    mean = self.norm_mean.get(c, 0)
-                    std = self.norm_std.get(c, 1)
-                    pool_features[i] = (pool_features[i] - mean) / std if std > 0 else 0
-
-            state_components.extend(pool_features)
-
-            # Engineered features (Table 3.1) — 4 values from C++ engine.
-            # These are already normalised by construction:
-            #   rolling_volatility:    >= 0, typically < 0.05
-            #   trade_flow_imbalance:  in [-1, 1]
-            #   liquidity_utilisation: in [0, 1]
-            #   impermanent_loss_abs:  >= 0, typically < 0.01
-            # Scale rolling_volatility and IL by ×100 to bring them into
-            # a similar magnitude range as the other features.
-            state_components.extend([
-                row["rolling_volatility"]    * 100,   # Feature 1
-                row["trade_flow_imbalance"],           # Feature 2
-                row["liquidity_utilisation"],          # Feature 3
-                row["impermanent_loss_abs"]  * 100,   # Feature 4
-            ])
-
-            # Agent position features (4 values, matching _calculate_state_dimension)
-            state_components.extend([
-                liquidity / self.initial_capital,   # normalised position size
-                position_percentage,                # fraction of initial capital
-                duration / self.max_episode_steps,  # normalised hold duration
-                unrealized_pnl / self.initial_capital,  # normalised P&L
-            ])
-
-        # Global features
+        # 4 global features
         total_value = self._calculate_total_value()
         capital_utilization = (
-            1.0 - (self.available_capital / total_value) if total_value > 0 else 0
+            1.0 - (self.available_capital / total_value) if total_value > 0 else 0.0
         )
-
-        global_features = [
-            self.available_capital / self.initial_capital,  # Normalized
-            total_value / self.initial_capital,  # Normalized
-            self.current_step / self.max_episode_steps,  # Normalized
-            capital_utilization,
-        ]
-
-        state_components.extend(global_features)
+        state_components.extend(
+            [
+                self.available_capital / self.initial_capital,
+                total_value / self.initial_capital,
+                self.current_step / max(self.max_episode_steps, 1),
+                capital_utilization,
+            ]
+        )
 
         return np.array(state_components, dtype=np.float32)
 
+    # -----------------------------------------------------------------------
+    # Render / close
+    # -----------------------------------------------------------------------
+
     def render(self, mode: str = "human") -> None:
-        """Render the environment state."""
         if mode == "human":
             current_data_idx = self.episode_start_idx + self.current_step
             total_value = self._calculate_total_value()
-
             print(f"\n{'='*60}")
             print(f"Step: {self.current_step}/{self.max_episode_steps}")
             print(f"Available Capital: ${self.available_capital:.2f}")
             print(f"Total Portfolio Value: ${total_value:.2f}")
             print(f"Return: {((total_value / self.initial_capital - 1) * 100):.2f}%")
-            print(f"Cumulative Fees: ${self.total_fees_earned:.2f}")
-            print(f"Cumulative IL: ${self.total_il_incurred:.2f}")
-            print(f"\nPositions:")
+            print(f"Cumulative Fees: ${self.total_fees_earned:.4f}")
+            print(f"Cumulative IL:   ${self.total_il_incurred:.4f}")
             for pool_idx in range(self.num_pools):
-                liquidity = self.positions[pool_idx]["liquidity"]
-                if liquidity > 0:
-                    value = self._calculate_position_value(pool_idx, current_data_idx)
-                    print(f"  Pool {pool_idx}: ${liquidity:.2f} (Value: ${value:.2f})")
+                liq = self.positions[pool_idx]["liquidity"]
+                if liq > 0:
+                    val = self._calculate_position_value(pool_idx, current_data_idx)
+                    print(f"  Pool {pool_idx}: ${liq:.2f} (Value: ${val:.2f})")
             print(f"{'='*60}\n")
 
     def close(self) -> None:
-        """Clean up resources."""
         pass
 
+    # -----------------------------------------------------------------------
+    # Episode statistics
+    # -----------------------------------------------------------------------
+
     def get_episode_statistics(self) -> Dict:
-        """Get statistics for the completed episode."""
         total_value = self._calculate_total_value()
         total_return = (total_value / self.initial_capital - 1) * 100
 
-        stats = {
+        return {
             "total_return_pct": total_return,
             "final_value": total_value,
             "total_fees_earned": self.total_fees_earned,
             "total_il_incurred": self.total_il_incurred,
             "total_volatility_penalty": self.total_volatility_penalty,
-            "cumulative_reward": sum(self.episode_rewards),
+            "cumulative_reward": float(sum(self.episode_rewards)),
             "num_steps": self.current_step,
             "avg_reward_per_step": (
-                np.mean(self.episode_rewards) if self.episode_rewards else 0
+                float(np.mean(self.episode_rewards)) if self.episode_rewards else 0.0
             ),
             "sharpe_ratio": self._calculate_sharpe_ratio(),
             "max_drawdown": self._calculate_max_drawdown(),
         }
 
-        return stats
-
     def _calculate_sharpe_ratio(self) -> float:
-        """Calculate Sharpe ratio of episode returns."""
         if len(self.episode_rewards) < 2:
             return 0.0
-
         returns = np.array(self.episode_rewards)
-        mean_return = np.mean(returns)
-        std_return = np.std(returns)
-
-        if std_return == 0:
-            return 0.0
-
-        sharpe = mean_return / std_return
-        return sharpe
+        std = np.std(returns)
+        return float(np.mean(returns) / std) if std > 0 else 0.0
 
     def _calculate_max_drawdown(self) -> float:
-        """Calculate maximum drawdown during episode."""
         if not self.episode_rewards:
             return 0.0
+        cum = np.cumsum(self.episode_rewards)
+        running_max = np.maximum.accumulate(cum)
+        return float(np.max(running_max - cum))
 
-        cumulative_returns = np.cumsum(self.episode_rewards)
-        running_max = np.maximum.accumulate(cumulative_returns)
-        drawdown = running_max - cumulative_returns
-        max_drawdown = np.max(drawdown)
-
-        return max_drawdown
+    def get_valid_actions(self) -> List[int]:
+        valid = [0]  # Hold always valid
+        if self.available_capital >= self.min_position_size:
+            valid += [1, 2, 3]
+        if any(
+            self.positions[i]["liquidity"] >= self.min_position_size
+            for i in range(self.num_pools)
+        ):
+            valid += [4, 5, 6]
+        return valid
