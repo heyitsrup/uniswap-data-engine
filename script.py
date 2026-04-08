@@ -99,7 +99,7 @@ def run_extraction():
 # ========================
 
 def compile_cpp():
-    print("\nChecking C++ preprocessor...")
+    print("\nChecking C++ data engine...")
 
     if not CPP_BINARY.exists():
         print("Binary not found. Compiling...")
@@ -138,7 +138,7 @@ def compile_cpp():
             print(e.stderr)  # Print the actual compiler error
             sys.exit(1)
     else:
-        print("Preprocessor binary exists")
+        print("Data engine binary exists")
 
 
 # ========================
@@ -149,8 +149,6 @@ def process_pool():
     swaps_file = RAW_DATA_DIR / f"{POOL_TO_EXTRACT.pool_name}_swaps.csv"
     liquidity_file = RAW_DATA_DIR / f"{POOL_TO_EXTRACT.pool_name}_liquidity.csv"
     output_file = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
-
-    print(f"\nProcessing: {POOL_TO_EXTRACT.pool_name}")
 
     # File checks
     if not swaps_file.exists():
@@ -164,8 +162,6 @@ def process_pool():
 
     if swaps_lines <= 1 and liquidity_lines <= 1:
         return "Both files empty, skipping"
-
-    print(f"  Swaps: {swaps_lines}, Liquidity: {liquidity_lines}")
 
     # Run C++ binary
     try:

@@ -109,4 +109,4 @@ WindowVolumeMetrics compute_volume_metrics(
 // Median of a vector of values. Takes by value (sorts internally).
 double calculate_median(std::vector<double> values);
 
-} // namespace engine
+}

@@ -121,4 +121,4 @@ bool write_aggregated_csv(
     return true;
 }
 
-} // namespace aggregator
+}
