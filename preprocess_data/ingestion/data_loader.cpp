@@ -128,9 +128,7 @@ vector<SwapEvent> load_swaps(const string& filename,
     }
 
     file.close();
-    cout << "[ingestion] Loaded " << swaps.size() << " swap events from " << filename
-         << " (duplicates removed: " << out_duplicates_removed
-         << ", malformed rows: "     << out_malformed_rows << ")\n";
+    cout << "[ingestion] Loaded " << filename << ")\n";
     return swaps;
 }
 
@@ -205,9 +203,7 @@ vector<LiquidityEvent> load_liquidity_events(const string& filename,
     }
 
     file.close();
-    cout << "[ingestion] Loaded " << events.size() << " liquidity events from " << filename
-         << " (duplicates removed: " << out_duplicates_removed
-         << ", malformed rows: "     << out_malformed_rows << ")\n";
+    cout << "[ingestion] Loaded " << filename << "\n";
     return events;
 }
 

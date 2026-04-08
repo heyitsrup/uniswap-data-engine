@@ -100,4 +100,4 @@ EngineeredFeatures compute_all_features(
     int64_t                             current_price_tick,
     const std::vector<LiquidityEvent>&  window_liquidity_events);
 
-} // namespace engine
+}

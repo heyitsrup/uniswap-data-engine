@@ -146,4 +146,4 @@ void advance_pool_state(
     size_t&                             liquidity_cursor  // in/out: index of next unprocessed liquidity event
 );
 
-} // namespace engine
+}

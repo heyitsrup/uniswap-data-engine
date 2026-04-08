@@ -46,7 +46,7 @@ static void print_usage(const char* prog) {
 int main(int argc, char* argv[]) {
 
     cout << "==================================================\n"
-         << " Uniswap V3 Data Preprocessing Pipeline\n"
+         << " Uniswap V3 Data Engine\n"
          << "==================================================\n\n";
 
     // -------------------------------------------------------------------------
@@ -146,10 +146,9 @@ int main(int argc, char* argv[]) {
     cout << "\n[3/3] Writing output files...\n";
 
     bool csv_ok     = aggregator::write_aggregated_csv(pool_windows, output_file);
-    bool summary_ok = aggregator::write_pool_summary(pool_windows, summary_file);
 
-    if (!csv_ok || !summary_ok) {
-        cerr << "\nError: One or more output files could not be written.\n";
+    if (!csv_ok) {
+        cerr << "\nError: Output file could not be written.\n";
         return 1;
     }
 
@@ -163,13 +162,7 @@ int main(int argc, char* argv[]) {
     cout << "\n==================================================\n"
          << " Pipeline complete\n"
          << "==================================================\n"
-         << "  Pools processed:        " << pool_windows.size() << "\n"
          << "  Total windows produced: " << total_windows       << "\n"
-         << "  Avg windows per pool:   "
-         << (pool_windows.empty() ? 0 : total_windows / static_cast<int>(pool_windows.size()))
-         << "\n"
-         << "  Feature dataset:        " << output_file  << "\n"
-         << "  Pool summary:           " << summary_file << "\n";
-
+         << "  Feature dataset:        " << output_file  << "\n";
     return 0;
 }
