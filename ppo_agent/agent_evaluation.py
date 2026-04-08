@@ -1,4 +1,4 @@
-from config import MODEL_DIR, ACTION_LABELS
+from .config import MODEL_DIR, ACTION_LABELS
 from stable_baselines3 import PPO
 from gym_environment import AMMEnvironment, ENV_CONFIG
 import matplotlib.pyplot as plt

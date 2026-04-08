@@ -1,8 +1,17 @@
 from .gym_config import RANDOM_SEED
 import numpy as np
 
-def compliance_checks(env, obs_space=None, act_space=None):
+def compliance_checks(env):
     print("Running gymnasium API compliance checks …\n")
+    
+    obs_space = env.observation_space
+    act_space = env.action_space
+    state_dim = obs_space.shape[0]
+
+    print(f"Observation space: {obs_space}  (shape={obs_space.shape})")
+    print(f"Action space: {act_space}  (n={act_space.n})")
+    print(f"State dimension: {state_dim}")
+
     errors = []
 
     # 1. Reset returns (obs, info)

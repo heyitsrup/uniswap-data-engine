@@ -5,6 +5,8 @@
 /__pycache__/
 /raw_data/
 /processed_data/
+/ppo_logs/
+/ppo_models/
 /extract_data/__pycache__/
 /ppo_agent/__pycache__/
 /ppo_agent/ppo_models/

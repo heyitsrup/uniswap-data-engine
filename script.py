@@ -198,21 +198,22 @@ def run_preprocessing():
         print(f"Missing directory: {RAW_DATA_DIR}")
         sys.exit(1)
 
-    compile_cpp()
     process_pool()
 
     print("\n" + "=" * 60)
 
-#
-# Environment 
-# 
+# ========================
+# ENVIRONMENT 
+# ========================
 
 from gym_environment import (
     AMMEnvironment,
     compliance_checks,
     ENV_CONFIG
 )
-import numpy as np
+from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.vec_env import DummyVecEnv
+from ppo_agent import LOG_DIR
 
 def check_data(data_path):
     if not data_path.exists():
@@ -232,41 +233,142 @@ def init_env(data_path):
 
 def run_environment():
     print("\n" + "=" * 60)
-    print("STEP 1: Check data path")
+    print("STEP 3: Check data path")
     print("=" * 60)
 
     data_path = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
     check_data(data_path)
 
     print("\n" + "=" * 60)
-    print("STEP 2: Initialize environment")
+    print("STEP 4: Initialize environment")
     print("=" * 60)
 
-    env = init_env(data_path)
+    base_env = init_env(data_path)
 
-    obs_space = env.observation_space
-    act_space = env.action_space
-    state_dim = obs_space.shape[0]
-
-    print(f"Observation space: {obs_space}  (shape={obs_space.shape})")
-    print(f"Action space: {act_space}  (n={act_space.n})")
-    print(f"State dimension: {state_dim}")
+    eval_env = init_env(data_path)
 
     print("\n" + "=" * 60)
-    print("STEP 3: Run compliance checks")
+    print("STEP 5: Run compliance checks")
     print("=" * 60) 
 
-    compliance_checks(env, obs_space=obs_space, act_space=act_space)
+    print("\nBase environment checks:")
+    compliance_checks(base_env)
+
+    print("\nEvaluation environment checks:")
+    compliance_checks(eval_env)
+
+    return base_env, eval_env
+
+# ========================
+# PPO AGENT
+# ========================
+
+from ppo_agent import (
+    RewardLoggerCallback,
+    TrainingProgressCallback,
+    plot_training_diagnostics,
+    load_best_model,
+    run_ppo_episode,
+    plot_episode_metrics,
+    inspect_policy,
+    plot_policy_inspection,
+    plot_feature_action_correlation,
+    PPO_CONFIG,
+    LOG_DIR,
+    MODEL_DIR,
+    TOTAL_TIMESTEPS
+)
+from stable_baselines3.common.callbacks import EvalCallback, CallbackList
+from stable_baselines3 import PPO
+
+def init_ppo_agent(base_env, eval_env):
+    monitor_env = Monitor(base_env, filename=str(LOG_DIR / 'train'))
+    vec_env = DummyVecEnv([lambda: monitor_env])
+
+    # ── Instantiate callbacks ────────────────────────────────────────────────────
+    reward_logger = RewardLoggerCallback(verbose=0)
+
+    eval_callback = EvalCallback(
+        eval_env,
+        best_model_save_path = str(MODEL_DIR / 'best'),
+        log_path             = str(LOG_DIR / 'eval'),
+        eval_freq            = 2_000,          # evaluate every 2k steps
+        n_eval_episodes      = 3,
+        deterministic        = True,
+        render               = False,
+        verbose              = 1,
+    )
+
+    # ── Build PPO model ──────────────────────────────────────────────────────────
+    # policy_kwargs: two hidden layers of 128 units each — standard for tabular RL.
+    # Increase to [256, 256] if the state space grows significantly.
+    policy_kwargs = dict(net_arch=[dict(pi=[128, 128], vf=[128, 128])])
+
+    model = PPO(
+        policy        = 'MlpPolicy',
+        env           = vec_env,
+        policy_kwargs = policy_kwargs,
+        **PPO_CONFIG,
+    )
+
+    print('PPO model created.')
+    print(f'  Policy network : {policy_kwargs["net_arch"]}')
+    total_params = sum(p.numel() for p in model.policy.parameters())
+    print(f'  Total params   : {total_params:,}')
+
+    return model, reward_logger, eval_callback, vec_env
+
+def train_model(model, reward_logger, eval_callback, eval_env):
+    model.verbose = 0
+
+    progress_cb = TrainingProgressCallback(TOTAL_TIMESTEPS, print_freq=10)
+    callbacks   = CallbackList([reward_logger, eval_callback, progress_cb])
+
+    print(f'Training PPO for {TOTAL_TIMESTEPS:,} timesteps ...')
+    print(f'  State dim  : {eval_env.observation_space.shape[0]}')
+    print(f'  Action dim : {eval_env.action_space.n}')
+    print(f'  Episode len: {ENV_CONFIG["max_episode_steps"]} steps')
+    print()
+
+    t0 = time.time()
+    model.learn(total_timesteps=TOTAL_TIMESTEPS, callback=callbacks, progress_bar=False)
+    elapsed = time.time() - t0
+
+    print(f'\nTraining complete -- {TOTAL_TIMESTEPS:,} steps in {elapsed:.1f}s '
+        f'({TOTAL_TIMESTEPS / elapsed:,.0f} steps/sec)')
+
+    model.save(str(MODEL_DIR / 'ppo_amm_final'))
+    print(f'Model saved -> {MODEL_DIR / "ppo_amm_final"}')
+
+def run_ppo_agent(base_env, eval_env):
+    print("\n" + "=" * 60)
+    print("STEP 6: Initialize PPO agent")
+    print("=" * 60)
+
+    model, reward_logger, eval_callback = init_ppo_agent(base_env, eval_env)
+
+    print("\n" + "=" * 60)
+    print("STEP 7: Train PPO agent")
+    print("=" * 60)
+
+    train_model(model, reward_logger, eval_callback, eval_env)
+
+    print("\n" + "=" * 60)
+    print("Step 8: Training diagnostics")
+    print("=" * 60)
+
+    plot_training_diagnostics(reward_logger=reward_logger, ENV_CONFIG=ENV_CONFIG)
 
 # ========================
 # MAIN
 # ========================
 
 def main():
-    run_extraction()
-    compile_cpp()
-    run_preprocessing()
-    run_environment()
+    # run_extraction()
+    # compile_cpp()
+    # run_preprocessing()
+    base_env, eval_env = run_environment()
+    run_ppo_agent(base_env, eval_env)
 
 
 if __name__ == "__main__":

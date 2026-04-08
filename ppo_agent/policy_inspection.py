@@ -3,7 +3,7 @@ import torch as th
 import matplotlib.pyplot as plt
 plt.style.use('seaborn-v0_8-darkgrid')
 from gym_environment import RANDOM_SEED
-from config import STATE_FEATURE_NAMES, ACTION_LABELS
+from .config import STATE_FEATURE_NAMES, ACTION_LABELS
 from stable_baselines3.common.utils import obs_as_tensor
 
 def get_action_probs(ppo_model, obs_np: np.ndarray) -> np.ndarray:
