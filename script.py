@@ -1,6 +1,5 @@
 import os
 import sys
-import subprocess
 from pathlib import Path
 import time
 from dotenv import load_dotenv
@@ -97,6 +96,8 @@ def run_extraction():
 # ========================
 # COMPILATION
 # ========================
+
+import subprocess
 
 def compile_cpp():
     print("\nChecking C++ data engine...")
@@ -202,6 +203,60 @@ def run_preprocessing():
 
     print("\n" + "=" * 60)
 
+#
+# Environment 
+# 
+
+from gym_environment import (
+    AMMEnvironment,
+    compliance_checks,
+    ENV_CONFIG
+)
+import numpy as np
+
+def check_data(data_path):
+    if not data_path.exists():
+        print(f"ERROR: Data file not found at {data_path}")
+    
+    print(f"Data file found: {data_path}")
+
+def init_env(data_path):
+    print(f"\nInitializing environment with data from: {data_path}")
+    try:
+        env = AMMEnvironment(data_path=data_path, **ENV_CONFIG)
+        print('Environment created successfully!\n')
+    except Exception as e:
+        print(f'Environment creation failed: {e}')
+        raise
+    return env
+
+def run_environment():
+    print("\n" + "=" * 60)
+    print("STEP 1: Check data path")
+    print("=" * 60)
+
+    data_path = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
+    check_data(data_path)
+
+    print("\n" + "=" * 60)
+    print("STEP 2: Initialize environment")
+    print("=" * 60)
+
+    env = init_env(data_path)
+
+    obs_space = env.observation_space
+    act_space = env.action_space
+    state_dim = obs_space.shape[0]
+
+    print(f"Observation space: {obs_space}  (shape={obs_space.shape})")
+    print(f"Action space: {act_space}  (n={act_space.n})")
+    print(f"State dimension: {state_dim}")
+
+    print("\n" + "=" * 60)
+    print("STEP 3: Run compliance checks")
+    print("=" * 60) 
+
+    compliance_checks(env, obs_space=obs_space, act_space=act_space)
 
 # ========================
 # MAIN
@@ -211,6 +266,7 @@ def main():
     run_extraction()
     compile_cpp()
     run_preprocessing()
+    run_environment()
 
 
 if __name__ == "__main__":

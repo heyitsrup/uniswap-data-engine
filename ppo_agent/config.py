@@ -1,36 +1,21 @@
 from pathlib import Path
-import sys
-import numpy as np
-import torch
 
-PROJECT_ROOT = Path('..').resolve()
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
+from gym_environment import RANDOM_SEED
+
+ACTION_LABELS = {
+    0: 'Hold',
+    1: 'Add 10%',
+    2: 'Add 20%',
+    3: 'Add 33%',
+    4: 'Remove 25%',
+    5: 'Remove 50%',
+    6: 'Remove 100%',
+}
 
 # ── Paths ────────────────────────────────────────────────────────────────────
 DATA_PATH  = '../processed_data/USDC_ETH_005_aggregated.csv'
 LOG_DIR    = Path('./ppo_logs');   LOG_DIR.mkdir(exist_ok=True)
 MODEL_DIR  = Path('./ppo_models'); MODEL_DIR.mkdir(exist_ok=True)
-
-RANDOM_SEED = 42
-np.random.seed(RANDOM_SEED)
-torch.manual_seed(RANDOM_SEED)
-
-# ── Environment config (shared between train & eval envs) ────────────────────
-ENV_CONFIG = dict(
-    initial_capital       = 10_000.0,
-    max_episode_steps     = 100,       # 100 × 1-hour windows per episode
-    fee_tier              = 0.0005,    # USDC/ETH 0.05% pool
-    num_pools             = 1,
-    volatility_penalty_coef = 0.1,
-    il_weight             = 1.0,
-    fee_weight            = 1.0,
-    normalize_state       = True,
-    transaction_cost      = 0.0005,
-    min_position_size     = 100.0,
-    lookback_window       = 20,
-    random_start          = True,
-)
 
 # ── PPO hyperparameters ──────────────────────────────────────────────────────
 PPO_CONFIG = dict(
@@ -49,16 +34,6 @@ PPO_CONFIG = dict(
 )
 
 TOTAL_TIMESTEPS = 100_000   # increase for production runs
-
-ACTION_LABELS = {
-    0: 'Hold',
-    1: 'Add 10%',
-    2: 'Add 20%',
-    3: 'Add 33%',
-    4: 'Remove 25%',
-    5: 'Remove 50%',
-    6: 'Remove 100%',
-}
 
 STATE_FEATURE_NAMES = [
     'reserve0', 'reserve1', 'reserve_ratio',
