@@ -1,7 +1,6 @@
-from config import MODEL_DIR
+from config import MODEL_DIR, ACTION_LABELS
 from stable_baselines3 import PPO
-from gym_environment import AMMEnvironment
-from config import ENV_CONFIG, ACTION_LABELS
+from gym_environment import AMMEnvironment, ENV_CONFIG
 import matplotlib.pyplot as plt
 plt.style.use('seaborn-v0_8-darkgrid')
 import numpy as np

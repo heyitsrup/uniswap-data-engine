@@ -1,7 +1,7 @@
+from gym_environment import ENV_CONFIG
 import numpy as np
 import matplotlib.pyplot as plt
 plt.style.use('seaborn-v0_8-darkgrid')
-from config import ENV_CONFIG
 
 def smooth(x, w=10):
     """Simple moving average for readability."""    

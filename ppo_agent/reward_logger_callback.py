@@ -1,5 +1,5 @@
 from stable_baselines3.common.callbacks import BaseCallback
-from config import ENV_CONFIG
+from gym_environment import ENV_CONFIG
 
 class RewardLoggerCallback(BaseCallback):
     """
