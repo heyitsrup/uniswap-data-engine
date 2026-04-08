@@ -41,4 +41,4 @@ std::map<std::string, std::vector<PoolMetrics>> aggregate_by_time_windows(
     const std::vector<LiquidityEvent>&  liquidity_events,
     const AggregationConfig&            config);
 
-} // namespace aggregator
+}

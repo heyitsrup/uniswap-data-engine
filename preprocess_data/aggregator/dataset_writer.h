@@ -39,4 +39,4 @@ bool write_pool_summary(
     const std::map<std::string, std::vector<PoolMetrics>>& pool_windows,
     const std::string& output_file);
 
-} // namespace aggregator
+}

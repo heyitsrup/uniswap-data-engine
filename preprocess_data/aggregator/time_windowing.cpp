@@ -81,10 +81,8 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
     for (const auto& s : swaps)           pool_ids.insert(s.pool_id);
     for (const auto& e : liquidity_events) pool_ids.insert(e.pool_id);
 
-    cout << "\n[aggregator] Processing " << pool_ids.size() << " unique pools...\n";
-
     for (const string& pool_id : pool_ids) {
-        cout << "  Pool: " << pool_id << "\n";
+        cout << "Processing Pool: " << pool_id << "\n";
 
         // ----------------------------------------------------------------
         // 1. FILTER AND SORT events for this pool
@@ -270,4 +268,4 @@ map<string, vector<PoolMetrics>> aggregate_by_time_windows(
     return pool_windows;
 }
 
-} // namespace aggregator
+} 
