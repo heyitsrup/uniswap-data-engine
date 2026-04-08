@@ -1,6 +1,7 @@
 from typing import NamedTuple
 
 class PoolConfig(NamedTuple):
+    pool_name: str
     pool_address: str
     token0_decimals: int
     token1_decimals: int

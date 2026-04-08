@@ -5,7 +5,6 @@ from .write_functions import SwapCSVWriter, LiquidityEventCSVWriter
 from .extract_functions import BulkExtractor
 from .config import (
     PoolConfig,
-    COMMON_POOLS,
     validate_pool_config,
 )
 
