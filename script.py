@@ -9,7 +9,7 @@ from extract_data import (
     CodexClient,
     DEXDataFetcher,
     BulkExtractor,
-    COMMON_POOLS
+    PoolConfig
 )
 
 load_dotenv()
@@ -18,13 +18,17 @@ load_dotenv()
 # CONFIG
 # ========================
 
-POOLS = [
-    "USDC_ETH_005",
-    "ETH_USDT_030",
-    "WBTC_ETH_005",
-    "WBTC_ETH_030",
-    "WBTC_cbBTC_001"
-]
+POOL_TO_EXTRACT = "USDC_ETH_005"
+
+POOL_CONFIG = PoolConfig(
+    pool_address="0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+    token0_decimals = 6,  # USDC
+    token1_decimals = 18, # ETH
+    network="Ethereum Mainnet",
+    network_id=1,
+    dex_protocol="Uniswap V3",
+    description="USDC/ETH 0.05% fee tier"
+)
 
 RAW_DATA_DIR = Path("raw_data")
 OUTPUT_DIR = Path("processed_data")
@@ -46,14 +50,12 @@ def fetch_api_key():
         sys.exit(1)
     return api_key
 
-def extract_single_pool(pool_name, client, start_timestamp, end_timestamp):
-    print(f"\nExtracting: {pool_name}")
-
-    pool_config = COMMON_POOLS[pool_name]
+def extract_single_pool(client, start_timestamp, end_timestamp):
+    print(f"\Starting extraction for {POOL_TO_EXTRACT}")
 
     fetcher = DEXDataFetcher(
         api_client=client,
-        pool_config=pool_config,
+        pool_config=POOL_CONFIG
     )
 
     extractor = BulkExtractor(
@@ -61,45 +63,36 @@ def extract_single_pool(pool_name, client, start_timestamp, end_timestamp):
         rate_limit_delay=0  # disable internal delay
     )
 
-    swaps_file = f"raw_data/{pool_name}_swaps.csv"
+    swaps_file = f"raw_data/{POOL_TO_EXTRACT}_swaps.csv"
     extractor.extract_swaps(
         output_file=swaps_file,
         start_timestamp=start_timestamp,
         end_timestamp=end_timestamp
     )
-    print(f"Extracted swaps for pool: {pool_name}")
+    print(f"Extracted swaps for pool: {POOL_TO_EXTRACT}")
 
-    liquidity_file = f"raw_data/{pool_name}_liquidity.csv"
+    liquidity_file = f"raw_data/{POOL_TO_EXTRACT}_liquidity.csv"
     extractor.extract_liquidity_events(
         output_file=liquidity_file,
         start_timestamp=start_timestamp,
         end_timestamp=end_timestamp
     )
-    print(f"Extracted liquidity events for pool: {pool_name}")
+    print(f"Extracted liquidity events for pool: {POOL_TO_EXTRACT}")
 
-    print(f"Done: {pool_name}")
+    print(f"Extraction complete for {POOL_TO_EXTRACT}")
 
 def run_extraction():
     print("=" * 60)
-    print("STEP 1: Parallel data extraction")
+    print("STEP 1: Extracting data")
     print("=" * 60)
 
     api_key = fetch_api_key()
     client = CodexClient(api_key=api_key)
 
-    pools = [
-        ("USDC_ETH_005"),
-        ("ETH_USDT_030"),
-        ("WBTC_ETH_005"),
-        ("WBTC_ETH_030"),
-        ("WBTC_cbBTC_001")
-    ]
-
     start_timestamp = 1774825200
     end_timestamp = int(time.time())
 
-    for pool in pools:
-        extract_single_pool(pool, client, start_timestamp, end_timestamp)
+    extract_single_pool(client, start_timestamp, end_timestamp)
 
 
 # ========================
@@ -110,7 +103,7 @@ def compile_cpp():
     print("\nChecking C++ preprocessor...")
 
     if not CPP_BINARY.exists():
-        print("⚠️  Binary not found. Compiling...")
+        print("Binary not found. Compiling...")
 
         source_files = [
             CPP_DIR / "preprocess_data.cpp",
@@ -159,20 +152,16 @@ def process_pool(pool):
 
     # File checks
     if not swaps_file.exists():
-        print(f"  ❌ Missing swaps file: {swaps_file}")
-        return "skipped"
-
+        return f"Missing swaps file: {swaps_file}"
     if not liquidity_file.exists():
-        print(f"  ❌ Missing liquidity file: {liquidity_file}")
-        return "skipped"
+        return f"Missing liquidity file: {liquidity_file}"
 
     # Line counts
     swaps_lines = sum(1 for _ in open(swaps_file))
     liquidity_lines = sum(1 for _ in open(liquidity_file))
 
     if swaps_lines <= 1 and liquidity_lines <= 1:
-        print("  ⚠️  Both files empty, skipping")
-        return "skipped"
+        return "Both files empty, skipping"
 
     print(f"  Swaps: {swaps_lines}, Liquidity: {liquidity_lines}")
 
@@ -191,15 +180,12 @@ def process_pool(pool):
 
         if output_file.exists():
             output_lines = sum(1 for _ in open(output_file))
-            print(f"  ✅ Success: {output_lines} rows")
-            return "processed"
+            return f"Success: {output_lines} rows"
         else:
-            print("  ❌ Output not created")
-            return "failed"
+            return "Output not created"
 
     except subprocess.CalledProcessError:
-        print("  ❌ Processing failed")
-        return "failed"
+        return "Processing failed"
 
 
 def run_preprocessing():
@@ -210,30 +196,12 @@ def run_preprocessing():
     OUTPUT_DIR.mkdir(exist_ok=True)
 
     if not RAW_DATA_DIR.exists():
-        print(f"❌ Missing directory: {RAW_DATA_DIR}")
+        print(f"Missing directory: {RAW_DATA_DIR}")
         sys.exit(1)
 
-    processed = 0
-    failed = 0
-    skipped = 0
-
-    for i, pool in enumerate(POOLS, 1):
-        print(f"\n[{i}/{len(POOLS)}]")
-        result = process_pool(pool)
-
-        if result == "processed":
-            processed += 1
-        elif result == "failed":
-            failed += 1
-        else:
-            skipped += 1
+    process_pool(POOL_TO_EXTRACT)
 
     print("\n" + "=" * 60)
-    print("SUMMARY")
-    print("=" * 60)
-    print(f"✅ Processed: {processed}")
-    print(f"❌ Failed: {failed}")
-    print(f"⚠️  Skipped: {skipped}")
 
 
 # ========================
