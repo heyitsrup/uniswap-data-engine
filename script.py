@@ -18,9 +18,8 @@ load_dotenv()
 # CONFIG
 # ========================
 
-POOL_TO_EXTRACT = "USDC_ETH_005"
-
-POOL_CONFIG = PoolConfig(
+POOL_TO_EXTRACT = PoolConfig(
+    pool_name="USDC_ETH_005",
     pool_address="0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
     token0_decimals = 6,  # USDC
     token1_decimals = 18, # ETH
@@ -51,11 +50,11 @@ def fetch_api_key():
     return api_key
 
 def extract_single_pool(client, start_timestamp, end_timestamp):
-    print(f"\Starting extraction for {POOL_TO_EXTRACT}")
+    print(f"\Starting extraction for {POOL_TO_EXTRACT.pool_name}")
 
     fetcher = DEXDataFetcher(
         api_client=client,
-        pool_config=POOL_CONFIG
+        pool_config=POOL_TO_EXTRACT
     )
 
     extractor = BulkExtractor(
@@ -63,23 +62,23 @@ def extract_single_pool(client, start_timestamp, end_timestamp):
         rate_limit_delay=0  # disable internal delay
     )
 
-    swaps_file = f"raw_data/{POOL_TO_EXTRACT}_swaps.csv"
+    swaps_file = f"raw_data/{POOL_TO_EXTRACT.pool_name}_swaps.csv"
     extractor.extract_swaps(
         output_file=swaps_file,
         start_timestamp=start_timestamp,
         end_timestamp=end_timestamp
     )
-    print(f"Extracted swaps for pool: {POOL_TO_EXTRACT}")
+    print(f"Extracted swaps for pool: {POOL_TO_EXTRACT.pool_name}")
 
-    liquidity_file = f"raw_data/{POOL_TO_EXTRACT}_liquidity.csv"
+    liquidity_file = f"raw_data/{POOL_TO_EXTRACT.pool_name}_liquidity.csv"
     extractor.extract_liquidity_events(
         output_file=liquidity_file,
         start_timestamp=start_timestamp,
         end_timestamp=end_timestamp
     )
-    print(f"Extracted liquidity events for pool: {POOL_TO_EXTRACT}")
+    print(f"Extracted liquidity events for pool: {POOL_TO_EXTRACT.pool_name}")
 
-    print(f"Extraction complete for {POOL_TO_EXTRACT}")
+    print(f"Extraction complete for {POOL_TO_EXTRACT.pool_name}")
 
 def run_extraction():
     print("=" * 60)
@@ -126,14 +125,17 @@ def compile_cpp():
                     "-Wextra",
                     "-o",
                     str(CPP_BINARY),
-                    *source_files
+                    *[str(f) for f in source_files]  # Convert Path objects to strings
                 ],
-                check=True
+                check=True,
+                stderr=subprocess.PIPE,  # Capture compiler errors
+                text=True
             )
             print("Compilation successful")
 
-        except subprocess.CalledProcessError:
+        except subprocess.CalledProcessError as e:
             print("Compilation failed")
+            print(e.stderr)  # Print the actual compiler error
             sys.exit(1)
     else:
         print("Preprocessor binary exists")
@@ -143,12 +145,12 @@ def compile_cpp():
 # PREPROCESSING
 # ========================
 
-def process_pool(pool):
-    swaps_file = RAW_DATA_DIR / f"{pool}_swaps.csv"
-    liquidity_file = RAW_DATA_DIR / f"{pool}_liquidity.csv"
-    output_file = OUTPUT_DIR / f"{pool}_aggregated.csv"
+def process_pool():
+    swaps_file = RAW_DATA_DIR / f"{POOL_TO_EXTRACT.pool_name}_swaps.csv"
+    liquidity_file = RAW_DATA_DIR / f"{POOL_TO_EXTRACT.pool_name}_liquidity.csv"
+    output_file = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
 
-    print(f"\nProcessing: {pool}")
+    print(f"\nProcessing: {POOL_TO_EXTRACT.pool_name}")
 
     # File checks
     if not swaps_file.exists():
@@ -199,7 +201,8 @@ def run_preprocessing():
         print(f"Missing directory: {RAW_DATA_DIR}")
         sys.exit(1)
 
-    process_pool(POOL_TO_EXTRACT)
+    compile_cpp()
+    process_pool()
 
     print("\n" + "=" * 60)
 
