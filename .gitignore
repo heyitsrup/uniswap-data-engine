@@ -1,5 +1,5 @@
-# Ignore .env files
 .env
+.DS_Store
 .venv/
 .vscode/
 /__pycache__/
@@ -12,16 +12,16 @@
 /ppo_agent/ppo_models/
 /ppo_agent/ppo_logs/
 **/*.aux
-dissertation/*.log
-dissertation/*.out
-dissertation/*.toc
-dissertation/*.fls
-dissertation/*.fdb_latexmk
-dissertation/*.synctex.gz
-dissertation/*.bbl
-dissertation/*.blg
-dissertation/*.lof
-dissertation/*.lot
-dissertation/*.nav
-dissertation/*.snm
-dissertation/*.vrb
+**/*.log
+**/*.out
+**/*.toc
+**/*.fls
+**/*.fdb_latexmk
+**/*.synctex.gz
+**/*.bbl
+**/*.blg
+**/*.lof
+**/*.lot
+**/*.nav
+**/*.snm
+**/*.vrb
