@@ -267,12 +267,6 @@ from ppo_agent import (
     RewardLoggerCallback,
     TrainingProgressCallback,
     plot_training_diagnostics,
-    load_best_model,
-    run_ppo_episode,
-    plot_episode_metrics,
-    inspect_policy,
-    plot_policy_inspection,
-    plot_feature_action_correlation,
     PPO_CONFIG,
     LOG_DIR,
     MODEL_DIR,
@@ -359,6 +353,39 @@ def run_ppo_agent(base_env, eval_env):
 
     plot_training_diagnostics(reward_logger=reward_logger, ENV_CONFIG=ENV_CONFIG)
 
+# 
+# EVALUTION
+# 
+
+from ppo_agent import (
+    load_best_model,
+    run_ppo_episode,
+    plot_episode_metrics,
+    inspect_policy,
+    plot_policy_inspection,
+    plot_feature_action_correlation
+)
+
+from gym_environment import RANDOM_SEED
+
+def run_evaluation(model, vec_env, eval_env):
+    print("\n" + "=" * 60)
+    print("STEP 9: Load best model and run evaluation episode")
+    print("=" * 60)
+
+    best_model = load_best_model(model=model, vec_env=vec_env)
+    ppo_result = run_ppo_episode(best_model, eval_env, seed=RANDOM_SEED)
+
+    print("\n" + "=" * 60)
+    print("STEP 10: Plot episode metrics")
+    print("=" * 60)
+
+    plot_episode_metrics(ppo_result)
+
+    inspect_policy(best_model, eval_env)
+    plot_policy_inspection(best_model, eval_env)
+    plot_feature_action_correlation(best_model, eval_env)
+
 # ========================
 # MAIN
 # ========================
@@ -369,6 +396,7 @@ def main():
     # run_preprocessing()
     base_env, eval_env = run_environment()
     run_ppo_agent(base_env, eval_env)
+    run_evaluation(base_env, eval_env)
 
 
 if __name__ == "__main__":
