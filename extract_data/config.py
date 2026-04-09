@@ -10,6 +10,17 @@ class PoolConfig(NamedTuple):
     dex_protocol: str
     description: str
 
+POOL_TO_EXTRACT = PoolConfig(
+    pool_name="USDC_ETH_005",
+    pool_address="0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
+    token0_decimals = 6,  # USDC
+    token1_decimals = 18, # ETH
+    network="Ethereum Mainnet",
+    network_id=1,
+    dex_protocol="Uniswap V3",
+    description="USDC/ETH 0.05% fee tier"
+)
+
 
 def validate_pool_config(pool_config: PoolConfig) -> bool:
     if not pool_config.pool_address:

@@ -4,8 +4,8 @@ from .fetch_functions import DEXDataFetcher
 from .write_functions import SwapCSVWriter, LiquidityEventCSVWriter
 from .extract_functions import BulkExtractor
 from .config import (
-    PoolConfig,
-    validate_pool_config,
+    POOL_TO_EXTRACT,
+    validate_pool_config
 )
 
 __version__ = "3.0.0"

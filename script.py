@@ -1,6 +1,9 @@
+# ========================
+# EXTRACTION
+# ========================
+
 import os
 import sys
-from pathlib import Path
 import time
 from dotenv import load_dotenv
 
@@ -8,36 +11,11 @@ from extract_data import (
     CodexClient,
     DEXDataFetcher,
     BulkExtractor,
-    PoolConfig
+    POOL_TO_EXTRACT,
+    validate_pool_config
 )
 
 load_dotenv()
-
-# ========================
-# CONFIG
-# ========================
-
-POOL_TO_EXTRACT = PoolConfig(
-    pool_name="USDC_ETH_005",
-    pool_address="0x88e6A0c2dDD26FEEb64F039a2c41296FcB3f5640",
-    token0_decimals = 6,  # USDC
-    token1_decimals = 18, # ETH
-    network="Ethereum Mainnet",
-    network_id=1,
-    dex_protocol="Uniswap V3",
-    description="USDC/ETH 0.05% fee tier"
-)
-
-RAW_DATA_DIR = Path("raw_data")
-OUTPUT_DIR = Path("processed_data")
-CPP_DIR = Path("preprocess_data")
-CPP_BINARY = CPP_DIR / "preprocess_data"
-
-WINDOW_SIZE = 900
-
-# ========================
-# EXTRACTION
-# ========================
 
 def fetch_api_key():
     api_key = os.getenv("CODEX_API_KEY")
@@ -49,6 +27,10 @@ def fetch_api_key():
     return api_key
 
 def extract_single_pool(client, start_timestamp, end_timestamp):
+    if not validate_pool_config(POOL_TO_EXTRACT):
+        print("Invalid pool configuration")
+        sys.exit(1)
+    
     print(f"\Starting extraction for {POOL_TO_EXTRACT.pool_name}")
 
     fetcher = DEXDataFetcher(
@@ -98,6 +80,14 @@ def run_extraction():
 # ========================
 
 import subprocess
+from pathlib import Path
+
+RAW_DATA_DIR = Path("raw_data")
+OUTPUT_DIR = Path("processed_data")
+CPP_DIR = Path("preprocess_data")
+CPP_BINARY = CPP_DIR / "preprocess_data"
+
+WINDOW_SIZE = 900
 
 def compile_cpp():
     print("\nChecking C++ data engine...")
@@ -126,17 +116,17 @@ def compile_cpp():
                     "-Wextra",
                     "-o",
                     str(CPP_BINARY),
-                    *[str(f) for f in source_files]  # Convert Path objects to strings
+                    *[str(f) for f in source_files]
                 ],
                 check=True,
-                stderr=subprocess.PIPE,  # Capture compiler errors
+                stderr=subprocess.PIPE,
                 text=True
             )
             print("Compilation successful")
 
         except subprocess.CalledProcessError as e:
             print("Compilation failed")
-            print(e.stderr)  # Print the actual compiler error
+            print(e.stderr)
             sys.exit(1)
     else:
         print("Data engine binary exists")
@@ -151,20 +141,18 @@ def process_pool():
     liquidity_file = RAW_DATA_DIR / f"{POOL_TO_EXTRACT.pool_name}_liquidity.csv"
     output_file = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
 
-    # File checks
     if not swaps_file.exists():
         return f"Missing swaps file: {swaps_file}"
+    
     if not liquidity_file.exists():
         return f"Missing liquidity file: {liquidity_file}"
 
-    # Line counts
     swaps_lines = sum(1 for _ in open(swaps_file))
     liquidity_lines = sum(1 for _ in open(liquidity_file))
 
     if swaps_lines <= 1 and liquidity_lines <= 1:
         return "Both files empty, skipping"
 
-    # Run C++ binary
     try:
         subprocess.run(
             [
@@ -189,7 +177,13 @@ def process_pool():
 
 def run_preprocessing():
     print("\n" + "=" * 60)
-    print("STEP 2: Preprocessing data")
+    print("STEP 2: Compiling data engine")
+    print("=" * 60)
+
+    compile_cpp()
+
+    print("\n" + "=" * 60)
+    print("STEP 3: Running data engine")
     print("=" * 60)
 
     OUTPUT_DIR.mkdir(exist_ok=True)
@@ -211,9 +205,9 @@ from gym_environment import (
     compliance_checks,
     ENV_CONFIG
 )
+
 from stable_baselines3.common.monitor import Monitor
 from stable_baselines3.common.vec_env import DummyVecEnv
-from ppo_agent import LOG_DIR
 
 def check_data(data_path):
     if not data_path.exists():
@@ -233,14 +227,14 @@ def init_env(data_path):
 
 def run_environment():
     print("\n" + "=" * 60)
-    print("STEP 3: Check data path")
+    print("STEP 4: Check data path")
     print("=" * 60)
 
     data_path = OUTPUT_DIR / f"{POOL_TO_EXTRACT.pool_name}_aggregated.csv"
     check_data(data_path)
 
     print("\n" + "=" * 60)
-    print("STEP 4: Initialize environment")
+    print("STEP 5: Initialize environment")
     print("=" * 60)
 
     base_env = init_env(data_path)
@@ -248,7 +242,7 @@ def run_environment():
     eval_env = init_env(data_path)
 
     print("\n" + "=" * 60)
-    print("STEP 5: Run compliance checks")
+    print("STEP 6: Run compliance checks")
     print("=" * 60) 
 
     print("\nBase environment checks:")
@@ -279,23 +273,19 @@ def init_ppo_agent(base_env, eval_env):
     monitor_env = Monitor(base_env, filename=str(LOG_DIR / 'train'))
     vec_env = DummyVecEnv([lambda: monitor_env])
 
-    # ── Instantiate callbacks ────────────────────────────────────────────────────
     reward_logger = RewardLoggerCallback(verbose=0)
 
     eval_callback = EvalCallback(
         eval_env,
         best_model_save_path = str(MODEL_DIR / 'best'),
         log_path             = str(LOG_DIR / 'eval'),
-        eval_freq            = 2_000,          # evaluate every 2k steps
+        eval_freq            = 2_000,
         n_eval_episodes      = 3,
         deterministic        = True,
         render               = False,
         verbose              = 1,
     )
 
-    # ── Build PPO model ──────────────────────────────────────────────────────────
-    # policy_kwargs: two hidden layers of 128 units each — standard for tabular RL.
-    # Increase to [256, 256] if the state space grows significantly.
     policy_kwargs = dict(net_arch=[dict(pi=[128, 128], vf=[128, 128])])
 
     model = PPO(
@@ -331,27 +321,29 @@ def train_model(model, reward_logger, eval_callback, eval_env):
     print(f'\nTraining complete -- {TOTAL_TIMESTEPS:,} steps in {elapsed:.1f}s '
         f'({TOTAL_TIMESTEPS / elapsed:,.0f} steps/sec)')
 
-    model.save(str(MODEL_DIR / 'ppo_amm_final'))
-    print(f'Model saved -> {MODEL_DIR / "ppo_amm_final"}')
-
 def run_ppo_agent(base_env, eval_env):
     print("\n" + "=" * 60)
-    print("STEP 6: Initialize PPO agent")
+    print("STEP 7: Initialize PPO agent")
     print("=" * 60)
 
-    model, reward_logger, eval_callback = init_ppo_agent(base_env, eval_env)
+    model, reward_logger, eval_callback, vec_env = init_ppo_agent(base_env, eval_env)
 
     print("\n" + "=" * 60)
-    print("STEP 7: Train PPO agent")
+    print("STEP 8: Train PPO agent")
     print("=" * 60)
 
     train_model(model, reward_logger, eval_callback, eval_env)
 
+    model.save(str(MODEL_DIR / 'ppo_amm_final'))
+    print(f'Model saved -> {MODEL_DIR / "ppo_amm_final"}')
+
     print("\n" + "=" * 60)
-    print("Step 8: Training diagnostics")
+    print("Step 9: Training diagnostics")
     print("=" * 60)
 
-    plot_training_diagnostics(reward_logger=reward_logger, ENV_CONFIG=ENV_CONFIG)
+    plot_training_diagnostics(reward_logger=reward_logger)
+
+    return model, vec_env, eval_env
 
 # 
 # EVALUTION
@@ -382,9 +374,11 @@ def run_evaluation(model, vec_env, eval_env):
 
     plot_episode_metrics(ppo_result)
 
-    inspect_policy(best_model, eval_env)
-    plot_policy_inspection(best_model, eval_env)
-    plot_feature_action_correlation(best_model, eval_env)
+    inspect_result = inspect_policy(best_model, eval_env)
+
+    plot_policy_inspection(inspect_result[0])
+
+    plot_feature_action_correlation(inspect_result[0], inspect_result[1])
 
 # ========================
 # MAIN
@@ -395,8 +389,8 @@ def main():
     # compile_cpp()
     # run_preprocessing()
     base_env, eval_env = run_environment()
-    run_ppo_agent(base_env, eval_env)
-    run_evaluation(base_env, eval_env)
+    model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
+    run_evaluation(model, vec_env, eval_env)
 
 
 if __name__ == "__main__":
