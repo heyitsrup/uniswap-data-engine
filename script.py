@@ -84,8 +84,8 @@ from pathlib import Path
 
 RAW_DATA_DIR = Path("raw_data")
 OUTPUT_DIR = Path("processed_data")
-CPP_DIR = Path("preprocess_data")
-CPP_BINARY = CPP_DIR / "preprocess_data"
+CPP_DIR = Path("data_engine")
+CPP_BINARY = CPP_DIR / "data_engine"
 
 WINDOW_SIZE = 900
 
@@ -386,8 +386,8 @@ def run_evaluation(model, vec_env, eval_env):
 
 def main():
     # run_extraction()
-    # compile_cpp()
-    # run_preprocessing()
+    compile_cpp()
+    run_preprocessing()
     base_env, eval_env = run_environment()
     model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
     run_evaluation(model, vec_env, eval_env)

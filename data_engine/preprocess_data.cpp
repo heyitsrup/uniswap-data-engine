@@ -9,9 +9,8 @@
 using namespace std;
 
 // ============================================================================
-// PREPROCESS_DATA
-// Entry point for the Uniswap V3 data preprocessing pipeline.
-//
+// DATA ENGINE
+// 
 // Pipeline stages:
 //   [1] Ingest   — load_all()                  (ingestion::data_loader)
 //   [2] Aggregate — aggregate_by_time_windows() (aggregator::time_windowing)
@@ -23,8 +22,6 @@ using namespace std;
 //   [3] Export   — write_aggregated_csv()       (aggregator::dataset_writer)
 //                  write_pool_summary()          (aggregator::dataset_writer)
 //
-// This file contains no computation. It parses arguments, configures the
-// pipeline, calls each stage in order, and reports the outcome.
 // ============================================================================
 
 static void print_usage(const char* prog) {
@@ -106,13 +103,13 @@ int main(int argc, char* argv[]) {
 
     ingestion::LoadResult data = ingestion::load_all(swaps_file, liquidity_file);
 
-    cout << "\n  Ingestion summary:\n"
-         << "    Swap events loaded:            " << data.swaps.size()                   << "\n"
-         << "    Swap duplicates removed:        " << data.duplicates_removed_swaps       << "\n"
-         << "    Swap malformed rows:            " << data.malformed_rows_swaps           << "\n"
-         << "    Liquidity events loaded:        " << data.liquidity_events.size()        << "\n"
-         << "    Liquidity duplicates removed:   " << data.duplicates_removed_liquidity   << "\n"
-         << "    Liquidity malformed rows:       " << data.malformed_rows_liquidity       << "\n";
+    cout << "\n\tIngestion summary:\n"
+         << "\tSwap events loaded:\t" << data.swaps.size() << "\n"
+         << "\tSwap duplicates removed:\t" << data.duplicates_removed_swaps << "\n"
+         << "\tSwap malformed rows:\t" << data.malformed_rows_swaps << "\n"
+         << "\tLiquidity events loaded:\t" << data.liquidity_events.size() << "\n"
+         << "\tLiquidity duplicates removed:\t" << data.duplicates_removed_liquidity << "\n"
+         << "\tLiquidity malformed rows:\t" << data.malformed_rows_liquidity << "\n";
 
     if (data.swaps.empty() && data.liquidity_events.empty()) {
         cerr << "\nError: No data loaded. Check input files and paths.\n";
@@ -145,7 +142,7 @@ int main(int argc, char* argv[]) {
     // -------------------------------------------------------------------------
     cout << "\n[3/3] Writing output files...\n";
 
-    bool csv_ok     = aggregator::write_aggregated_csv(pool_windows, output_file);
+    bool csv_ok = aggregator::write_aggregated_csv(pool_windows, output_file);
 
     if (!csv_ok) {
         cerr << "\nError: Output file could not be written.\n";
