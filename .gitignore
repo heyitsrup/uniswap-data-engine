@@ -8,6 +8,7 @@
 /ppo_logs/
 /ppo_models/
 /extract_data/__pycache__/
+data_engine/data_engine.dSYM/*
 /ppo_agent/__pycache__/
 /ppo_agent/ppo_models/
 /ppo_agent/ppo_logs/
