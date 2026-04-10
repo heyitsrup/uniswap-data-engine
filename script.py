@@ -260,6 +260,7 @@ def run_environment():
 from ppo_agent import (
     RewardLoggerCallback,
     TrainingProgressCallback,
+    ExplainedVarianceCallback,
     plot_training_diagnostics,
     PPO_CONFIG,
     LOG_DIR,
@@ -302,11 +303,11 @@ def init_ppo_agent(base_env, eval_env):
 
     return model, reward_logger, eval_callback, vec_env
 
-def train_model(model, reward_logger, eval_callback, eval_env):
+def train_model(model, reward_logger, eval_callback, eval_env, explained_variance_callback):
     model.verbose = 0
 
     progress_cb = TrainingProgressCallback(TOTAL_TIMESTEPS, print_freq=10)
-    callbacks   = CallbackList([reward_logger, eval_callback, progress_cb])
+    callbacks   = CallbackList([reward_logger, eval_callback, progress_cb, explained_variance_callback])
 
     print(f'Training PPO for {TOTAL_TIMESTEPS:,} timesteps ...')
     print(f'  State dim  : {eval_env.observation_space.shape[0]}')
@@ -328,11 +329,13 @@ def run_ppo_agent(base_env, eval_env):
 
     model, reward_logger, eval_callback, vec_env = init_ppo_agent(base_env, eval_env)
 
+    explained_variance_callback = ExplainedVarianceCallback()
+
     print("\n" + "=" * 60)
     print("STEP 8: Train PPO agent")
     print("=" * 60)
 
-    train_model(model, reward_logger, eval_callback, eval_env)
+    train_model(model, reward_logger, eval_callback, eval_env, explained_variance_callback)
 
     model.save(str(MODEL_DIR / 'ppo_amm_final'))
     print(f'Model saved -> {MODEL_DIR / "ppo_amm_final"}')
@@ -341,7 +344,7 @@ def run_ppo_agent(base_env, eval_env):
     print("Step 9: Training diagnostics")
     print("=" * 60)
 
-    plot_training_diagnostics(reward_logger=reward_logger)
+    plot_training_diagnostics(reward_logger=reward_logger, explained_variance_callback=explained_variance_callback)
 
     return model, vec_env, eval_env
 
@@ -386,8 +389,8 @@ def run_evaluation(model, vec_env, eval_env):
 
 def main():
     # run_extraction()
-    compile_cpp()
-    run_preprocessing()
+    # compile_cpp()
+    # run_preprocessing()
     base_env, eval_env = run_environment()
     model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
     run_evaluation(model, vec_env, eval_env)
