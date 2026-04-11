@@ -1,15 +1,17 @@
-\chapter{Conclusion} \label{ch:conclusion}
+\chapter{Conclusion}
 
-Objective review paragraph: confirm each of the four §1.1.2 
-objectives was met with one clause each.
+This project set out to answer a single question: can raw on-chain event data be transformed into engineered features that encode sufficient structure for a reinforcement learning agent to develop a stable liquidity allocation policy? The results confirm that it can.
 
-Interpretive paragraph: the two-phase accumulation-harvest strategy 
-and the IL indifference finding — what these suggest about the 
-reward signal design and feature informativeness.
+Each of the four project objectives was met:
+\begin{enumerate}
+    \item The data ingestion pipeline collected over 100,000 events via the Codex.io API with full pagination, deduplication, and error handling. 
+    \item The C++ engine produced a clean, time-indexed feature dataset covering all four specified feature categories § ~\ref{sec:feature_engineering}.
+    \item The Gymnasium environment and PPO agent were implemented and trained successfully over 100,000 timesteps with a defined fee-minus-IL reward signal. 
+    \item Evaluation via training convergence and explained variance confirmed that the engineered features encode actionable structure, with an EV of 0.934 substantially above the 0.5 moderate threshold.
+\end{enumerate}
 
-Limitations paragraph: fold in §1.2 limitations with hindsight — 
-what actually constrained results vs. what turned out not to matter.
+Two findings from the policy inspection are worth interpreting beyond the metrics. The heatmap analysis reveals a clear two-phase strategy - an accumulation phase in which the agent gradually deploys capital to capture fee income, followed by a harvesting phase of partial withdrawals - an emergent structure that was not explicitly encoded in the reward function and constitutes evidence that the feature set supports genuine policy learning. More critically, the feature-action correlation analysis shows that high \texttt{impermanent\_loss\_abs} is associated with add actions rather than remove actions. This IL indifference may reflect a rational strategy of accepting short-term losses in anticipation of fee recovery during high-volume periods, consistent with the positive correlation between volatility and add actions. However, it may equally indicate that the reward signal does not penalise IL strongly enough to motivate defensive withdrawal, and that a more carefully shaped reward could produce a more risk-aware policy.
 
-Future work paragraph: reward shaping for IL, curriculum learning 
-across market regimes, multi-pool extension, and out-of-sample 
-evaluation on held-out time periods.
+The two most consequential limitations in practice were the API dependency and the single-pool, single-period evaluation scope. The Codex rate limits introduced ingestion bottlenecks that constrained the time range of data collectible within the project timeline, and the absence of a direct archive node connection makes the pipeline less reproducible in a production setting. The simulation environment's isolation from real market impact, anticipated in \S~1.2, did not materially undermine the validation objective (the agent's task was to probe feature quality, not to demonstrate deployability) but it does mean the learned policy cannot be interpreted as a practical trading strategy. The risk of results reflecting the statistical character of a single historical sample, also noted in \S~1.2, remains: the evaluation episode covers one contiguous market regime, and performance under bear conditions, low-liquidity periods, or price shock events is untested.
+
+Future work should address the constraints in these three directions. First, the reward function should be augmented with an explicit IL penalty that scales with the magnitude and duration of adverse price moves, which would test whether the IL indifference finding reflects a reward design limitation rather than a fundamental feature of the learned policy. Second, curriculum learning across multiple pools and time periods - including different fee tiers, volatility regimes, and market cycles - would assess whether the engine's output generalises beyond the USDC/ETH pool and the specific period sampled. Third, out-of-sample evaluation on a held-out time window, combined with extension to a multi-pool action space, would bring the validation framework closer to the conditions under which a real LP operates, and provide a more rigorous test of whether tick-level on-chain features carry signal that price-only representations cannot replicate.

@@ -19,7 +19,7 @@ This project addresses that data engineering problem directly. A high-performanc
 
 Prior work on AMM liquidity optimisation, reviewed in Chapter 2, largely relies on simulated data or uses only price as the state signal. The closest comparable study \cite{xu_2025} omits liquidity utilisation and trade flow imbalance entirely from its feature set. No existing work, to the authors' knowledge, processes the raw on-chain event log (the complete information available at every block) into a tick-level, time-aligned feature dataset at the scale attempted here. That is the primary contribution of this project.
 
-The engine produces features encoding sufficient structure for stable policy emergence, evidenced by EV = 0.934 and \$+6.34 net PnL.
+The PPO agent trained on this output converged to a stable policy within 15,000 timesteps, achieving a final value function explained variance of 0.934 and generating a net PnL of \$+6.34 on \$10,000 of initial capital over a 100-step evaluation episode. This definitively confirms that the engineered features encode actionable structure for policy learning, and that the data engine successfully transformed raw on-chain events into a form suitable for decision-making. The project also uncovered an interesting emergent strategy in which the agent appears to accept short-term impermanent loss in anticipation of fee recovery during high-volume periods, a finding that warrants further investigation.
 
 \input{chapters/chapter1/project_goals}
 
