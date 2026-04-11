@@ -1,4 +1,4 @@
-\subsection{Feature Engineering}
+\subsection{Feature Engineering} \label{sec:feature_engineering}
 
 The preprocessing pipeline produces cleaned, time-indexed event data, but raw aggregated quantities are insufficient as direct inputs to the RL environment. The state representation must encode forward-relevant signals: quantities carrying predictive information about near-term fee income and impermanent loss exposure. Feature engineering is the stage at which domain knowledge about AMM dynamics is encoded into the dataset, and its quality directly determines the ceiling of any downstream model trained on it. 
 
