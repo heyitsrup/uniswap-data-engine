@@ -1,6 +1,6 @@
 \section{Data Collection}
 
-The decision to use real historical on-chain data rather than synthetically generated data stems from the need to preserve the statistical properties of decentralised exchange behaviour. Synthetic data cannot faithfully replicate the fat-tailed return distributions, liquidity clustering, and reflexive price dynamics that characterise real AMM markets, and since the goal of this project is to validate a data engine against genuine market conditions, the authenticity of the underlying data is a prerequisite for meaningful evaluation.
+The decision to use real historical on-chain data rather than synthetically generated data stems from the need to preserve the statistical properties of DEX behaviour. Synthetic data cannot faithfully replicate the fat-tailed return distributions, liquidity clustering, and reflexive price dynamics that characterise real AMM markets, and since the goal of this project is to validate a data engine against genuine market conditions, the authenticity of the underlying data is a prerequisite for meaningful evaluation.
 
 Uniswap V3 is selected as the target protocol due to its concentrated liquidity mechanism \ref{subsec:con_liquid}. Unlike V2, where capital is distributed uniformly across the entire price curve, V3 allows providers to allocate capital within custom price ranges, making pool state substantially more complex and providing a more information-rich testbed for a data engine intended to support liquidity allocation decisions.
 
