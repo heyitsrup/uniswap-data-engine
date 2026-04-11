@@ -1,1 +1,33 @@
-\chapter{Ethics}
+\chapter{Ethical Considerations}
+
+This chapter considers the ethical dimensions of the project across four areas: data provenance
+and privacy, research integrity, potential misuse, and broader societal impact.
+
+All data used in this project is sourced exclusively from the Ethereum public blockchain via the
+Codex.io API. Blockchain transaction data is pseudonymous by design: wallet addresses are
+publicly visible but not directly linked to real-world identities. No personally identifiable
+information (PII) was collected, stored, or processed at any stage of this project.
+
+The policy learned by the PPO agent could in principle be adapted for deployment in a live AMM
+environment. At the scale modelled here (\$10,000 initial capital against a pool TVL of
+\$200 million), market impact would be negligible. However, deployment of automated liquidity
+strategies at larger scale could contribute to liquidity concentration risk or coordinated withdrawal
+events in stressed market conditions.
+
+DeFi protocols are permissionless and globally accessible, including to retail participants who may
+not fully understand the risks of impermanent loss or leveraged liquidity provision. Work that
+makes automated LP strategies more accessible should be accompanied by clear communication of
+the risks involved. \textbf{This project does not produce a deployable strategy, but any extension toward
+that goal should incorporate appropriate risk disclosure.}
+
+Uniswap V3 is intended to lower barrier of entry in
+decentralised financial markets. Research that improves the tooling available to liquidity providers contributes
+to this goal by helping smaller participants compete more effectively with institutional LPs who
+have access to proprietary data pipelines and automated strategies.
+
+This project does not interact with the Ethereum network directly; all data was retrieved via a
+third-party API from historical logs. No on-chain transactions were submitted and no gas fees were
+incurred. The computational cost of training the PPO agent over 100,000 timesteps on a single
+machine is modest and does not raise material environmental concerns.
+
+During the completion of this project, it was required to complete an ethical review as part of the University of Surrey's research governance framework. The project was approved as of December 2025.
