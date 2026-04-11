@@ -4,7 +4,7 @@ The effectiveness of RL agents in DeFi applications is predicated on the quality
 
 \subsection{Blockchain Indexing Service Selection}
 
-While direct interaction with Ethereum nodes via JSON-RPC provides maximal control, this approach incurs significant computational overhead. Codex ~\cite{codex_2026} provided a more practical alternative, offering pre-built GraphQL endpoints optimised for DeFi protocols across 48+ blockchain networks. Its free tier was deemed sufficient for this project for the following reasons:
+While direct interaction with Ethereum nodes via JSON-RPC provides maximal control, this approach incurs significant computational overhead. Codex.io (previously Defined.fi) \cite{codex_2026} provided a more practical alternative, offering pre-built GraphQL endpoints optimised for DeFi protocols across 48+ blockchain networks. Its free tier was deemed sufficient for this project for the following reasons:
 \begin{itemize}
     \item Immediate API availability allowed implementation to begin without deployment overhead
     \item A standardised query interface across multiple DEX protocols facilitates potential extension to cross-protocol analysis
@@ -13,12 +13,12 @@ While direct interaction with Ethereum nodes via JSON-RPC provides maximal contr
 
 \subsection{Data Requirements and Query Architecture}
 
-To ensure comprehensive coverage of diverse market conditions and sufficient statistical power for model training, the target dataset encompasses 500,000 historical records spanning three primary event categories: swap transactions, liquidity additions (mints), and liquidity removals (burns). 
+To ensure comprehensive coverage of diverse market conditions and sufficient statistical power for model training, the target dataset encompasses 100,000 historical records spanning three primary event categories: swap transactions, liquidity additions (mints), and liquidity removals (burns). 
 
 \texttt{get\_swaps\_events\_query} retrieves buy and sell transactions, capturing temporal metadata (\texttt{blockNumber}, \texttt{timestamp}) for precise event ordering and time-series reconstruction, \texttt{transactionHash} for event verification and deduplication, and token flow (\texttt{amount0}, \texttt{amount1}). The query is parameterised by \texttt{address}, \texttt{networkId}, \texttt{limit}, \texttt{cursor}, \texttt{fromTimestamp}, and \texttt{toTimestamp}, enabling time-bounded and paginated retrieval in descending timestamp order.
 
 \texttt{get\_liquidity\_events\_query} collects mint and burn events reflecting changes to liquidity positions. Beyond the metadata fields shared with swap events, it additionally captures tick bounds (\texttt{tickLower}, \texttt{tickUpper}), critical for reconstructing active liquidity ranges, and decimal-adjusted token quantities (\texttt{amount0Shifted}, \texttt{amount1Shifted}). These fields are essential for the tick-level pool state reconstruction described in §~\ref{sec:data_engine}.
 
-\texttt{get\_pair\_metadata\_query} retrieves pool-level aggregate statistics via \texttt{filterPairs}. Unlike the event queries, this is not paginated — it returns a snapshot of the pool's current state including fee tier, liquidity depth, rolling price changes, volume metrics across 1h/4h/12h/24h windows, and transaction counts per interval. This metadata serves a dual purpose: validating pool addresses prior to ingestion, and providing baseline statistics for feature normalisation downstream.
+\texttt{get\_pair\_metadata\_query} retrieves pool-level aggregate statistics via \texttt{filterPairs}. Unlike the event queries, this is not paginated - it returns a snapshot of the pool's current state including fee tier, liquidity depth, rolling price changes, volume metrics across 1h/4h/12h/24h windows, and transaction counts per interval. This metadata serves a dual purpose: validating pool addresses prior to ingestion, and providing baseline statistics for feature normalisation downstream.
 
 These event types collectively capture the complete state evolution of an AMM liquidity pool, providing the agent with visibility into trading activity, liquidity dynamics, and price movements. Incorporation of third-party enriched data including USD valuations was attempted, but this proved to complicate aggregation and preprocessing functions and was subsequently excluded.
