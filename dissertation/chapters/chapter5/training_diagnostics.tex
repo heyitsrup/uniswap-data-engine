@@ -1,0 +1,89 @@
+\section{Training Diagnostics}
+\includegraphics*[width=\linewidth]{figures/Training Diagnostics.png}
+
+\subsection{Description}
+
+The training diagnostics panel provides six sub-plots tracking the agent's learning progress across 100{,}000 environment timesteps. This is the primary evidence for assessing whether training has converged, whether the reward signal is meaningful, and whether the value function is learning correctly.
+
+\subsection{Episode Reward (Top-Left)}
+
+The cumulative episode reward is plotted as a raw noisy signal (light blue) and a 10-episode moving average (MA-10, dark blue). Observations:
+\begin{itemize}
+    \item The MA-10 curve rises sharply from near 0 to approximately 0.0017 within the first 10,000 timesteps, indicating rapid early learning.
+    \item After this initial gain, the reward fluctuates without a clear upward trend across timesteps 10{,}000--100{,}000, oscillating between roughly $0.0010$ and $0.0020$.
+    \item \textbf{Convergence Assessment}: The agent appears to have reached a reward plateau, suggesting convergence to a local (or global) policy optimum within the first $\sim$15{,}000 timesteps. The subsequent high variance may reflect environment stochasticity (random market conditions per episode) rather than ongoing learning instability.
+\end{itemize}
+
+\subsection{Fees Earned vs.\ Impermanent Loss per Episode (Top-Centre)}
+
+\begin{itemize}
+    \item Both fees (green) and IL (orange) are volatile early in training (timesteps 0--20{,}000), with MA-10 fees reaching as high as \$0.20 per episode.
+    \item After $\sim$20{,}000 timesteps, both quantities sharply converge toward zero in MA-10 terms, though raw spikes persist.
+    \item This dramatic decline suggests the agent transitions from an exploratory phase (large random deployments with high fees and IL) to an exploitation phase (more conservative, consistent behaviour).
+    \item The near-zero late-training fees/IL may indicate the agent has learned to deploy capital selectively, or alternatively that the market environment becomes less volatile in later training episodes.
+\end{itemize}
+
+\subsection{Action Distribution (Top-Right)}
+
+The bar chart displays total action counts across all 100{,}000 training timesteps:
+
+\begin{table}[H]
+\centering
+\caption{Training Action Distribution}
+\begin{tabular}{clrr}
+\toprule
+\textbf{Index} & \textbf{Action} & \textbf{Count} & \textbf{Proportion (\%)} \\
+\midrule
+0 & Hold & 11{,}824 & 12.0 \\
+1 & Add 10\% & 19{,}713 & 20.0 \\
+2 & Add 20\% & 3{,}535 & 3.6 \\
+3 & Add 33\% & 14{,}157 & 14.4 \\
+4 & Remove 25\% & 9{,}026 & 9.2 \\
+5 & Remove 50\% & 11{,}247 & 11.4 \\
+6 & Remove 100\% & 30{,}498 & 30.9 \\
+\midrule
+& \textbf{Total} & \textbf{100{,}000} & \textbf{100.0} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Key observations:
+\begin{itemize}
+    \item \textbf{Remove 100\% dominates}: Action 6 constitutes 30.9\% of all training actions---by far the most common choice. This training-time dominance diverges from the evaluation-time policy bias (where Remove 25\% leads), suggesting the agent may have explored full withdrawal more aggressively during training.
+    \item \textbf{Add 10\% is the most common add action}: 20.0\% of steps, consistent with the evaluation-time policy bias analysis.
+    \item \textbf{Add 20\% is surprisingly rare}: Only 3.6\% despite being between Add 10\% and Add 33\%. This non-monotonicity could indicate the action at index 2 sits in a policy ``valley'' where the agent prefers either smaller or larger additions.
+    \item \textbf{Hold is underutilised}: 12.0\% of steps, which is higher than the evaluation-time mean probability (5.4\%), suggesting the policy has moved away from Hold during training toward more active management.
+\end{itemize}
+
+\subsection{Final Portfolio Value per Episode (Bottom-Left)}
+
+\begin{itemize}
+    \item Final portfolio values start widely dispersed around \$9{,}900--\$9{,}980 early in training and gradually converge upward toward \$9{,}970--\$9{,}980 by timestep 100{,}000.
+    \item The MA-10 curve rises from approximately \$9{,}920 to \$9{,}975, implying the agent has learned to limit IL-driven portfolio erosion.
+    \item Importantly, the final portfolio value consistently remains below the \$10{,}000 initial capital dashed line, consistent with impermanent loss as an unavoidable structural cost of LP positions.
+    \item The upward trend in portfolio value, despite declining fees in absolute terms, suggests the agent has learned to limit IL more effectively than to maximise fees.
+\end{itemize}
+
+\subsection{Fee / IL Ratio (Bottom-Centre)}
+
+The fee-to-IL ratio measures whether the agent is generating enough fee income to justify the impermanent loss incurred. A ratio $> 1$ means fees exceed losses.
+\begin{itemize}
+    \item Early training exhibits extreme ratio spikes ($>2.5 \times 10^7$) corresponding to episodes with negligible IL and non-trivial fees---a fortunate market condition, not a robust policy.
+    \item After approximately timestep 20{,}000, the MA-10 ratio collapses to near zero, meaning IL either is near zero or the two quantities are in rough parity.
+    \item The near-zero late-training ratio is ambiguous: it could indicate both fees and IL approach zero together (confirming the earlier observation), or that IL persistently slightly exceeds fees. The Net PnL from the evaluation episode (\$+6.34) confirms the former interpretation for the trained agent.
+\end{itemize}
+
+\subsection{Value Function Explained Variance (Bottom-Right)}
+
+The explained variance (EV) of the PPO critic is the most important training diagnostic:
+\begin{itemize}
+    \item EV begins near or below 0 for the first $\sim$20{,}000 timesteps, indicating the value function is no better than the mean predictor early in training.
+    \item Between timesteps 20{,}000 and 80{,}000, EV rises substantially, reaching $\approx 0.8$--$0.9$ with significant variance.
+    \item The final EV is reported at $\mathbf{0.934}$, which is a strong result, indicating the critic explains 93.4\% of the variance in returns.
+    \item High EV ($> 0.9$) is associated with stable PPO training and low-variance policy gradient estimates, supporting the inference that training has converged well.
+    \item The high volatility in EV between timesteps 30{,}000--80{,}000 suggests periods of policy updates that temporarily destabilise the value function before recovery, a known PPO behaviour under large policy shifts.
+\end{itemize}
+
+\subsection{Summary}
+
+Training diagnostics reveal a well-converged PPO agent with a final explained variance of 0.934, stable episode rewards, and a clear trajectory of improving portfolio value management. The dominant use of Remove 100\% during training (30.9\%) reflects exploration, while the final policy bias toward Add 10\% and Remove 25\% suggests a refined, calibrated strategy at deployment.
