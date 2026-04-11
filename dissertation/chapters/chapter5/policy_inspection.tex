@@ -1,29 +1,13 @@
 \section{Policy Inspection}
 \includegraphics*[width=\linewidth]{figures/Policy Inspection.png}
 
-\subsection{Description}
-
-The policy inspection figure contains two panels: a heatmap of action probabilities over the evaluation episode (left), and a bar chart of mean action probabilities across the episode (right, ``Policy Bias'').
-
 \subsection{Action Probability Heatmap}
 
-The heatmap rows correspond to each discrete action; columns represent timesteps (0--100). Colour intensity denotes probability, with dark red ($\approx 1.0$) indicating near-certainty and pale yellow ($\approx 0.0$) indicating negligible probability.
-
-\begin{itemize}
-    \item \textbf{Hold}: Sparse high-probability cells; the agent rarely has strong conviction toward holding. Hold is predominantly a background/default with low probability at most steps.
-    \item \textbf{Add 10\%}: Frequently high probability in the early phase (steps 0--55). Several dark cells suggest near-deterministic Add 10\% decisions in this window.
-    \item \textbf{Add 20\%}: Similar pattern to Add 10\%, with high probabilities clustered in steps 0--55.
-    \item \textbf{Add 33\%}: Less frequent but appears at steps 5--10, 20--25, and again around steps 65--80, suggesting occasional aggressive capital deployment decisions.
-    \item \textbf{Remove 25\%}: Becomes prominent after step 55, with strong activations from steps 60--100. This marks the regime shift to profit-taking / position management.
-    \item \textbf{Remove 50\%}: Sparse but appears at steps 5, 15, and 40--45, indicating occasional large withdrawal decisions.
-    \item \textbf{Remove 100\%}: Low probability for most steps, but with notable spikes around steps 5 and 45, corresponding to the full withdrawals observed in the evaluation episode.
-\end{itemize}
+The heatmap rows correspond to each discrete action; columns represent timesteps (0--100). Colour intensity denotes probability, with dark red ($\approx 1.0$) indicating near-certainty and pale yellow ($\approx 0.0$) indicating negligible probability. Add 10\% and Add 20\% show frequently high probabilities in the early phase (steps 0--55), with several near-deterministic decisions visible as dark cells. Add 33\% appears less frequently, at steps 5--10, 20--25, and again around steps 65--80. Remove 25\% becomes prominent after step 55, with strong activations from steps 60--100 marking a clear regime shift toward position management. Remove 50\% and Remove 100\% remain sparse, with Remove 100\% spiking notably around steps 5 and 45 corresponding to the full withdrawals observed in §~\ref{sec:eval_episode}. Hold carries low probability throughout.
 
 The heatmap confirms a two-phase strategy: an \textit{accumulation phase} (steps 0--55) dominated by Add actions, and a \textit{management/harvesting phase} (steps 55--100) where Remove 25\% becomes dominant.
 
 \subsection{Mean Action Probability (Policy Bias)}
-
-The right-hand bar chart quantifies average policy bias:
 
 \begin{table}[H]
 \centering
@@ -43,16 +27,4 @@ Hold & 0.054 & Neutral \\
 \end{tabular}
 \end{table}
 
-Total probability mass on Add actions: $0.227 + 0.165 + 0.058 = \mathbf{0.450}$ \\
-Total probability mass on Remove actions: $0.210 + 0.149 + 0.137 = \mathbf{0.496}$ \\
-Hold probability: $0.054$
-
-\subsection{Observations}
-
-\begin{enumerate}
-    \item \textbf{Slight remove bias}: The policy marginally favours remove actions in aggregate (49.6\% vs. 45.0\%), with Hold occupying only 5.4\% average probability. This indicates an active trading agent with low inertia.
-    \item \textbf{Preference for small additions}: Add 10\% dominates Add actions, suggesting the agent prefers gradual position building over large single deployments.
-    \item \textbf{Moderate remove granularity}: Remove 25\% is the most preferred removal action, indicating a preference for partial rather than full liquidations in the average.
-    \item \textbf{Low Hold probability}: The near-absence of Hold bias (5.4\%) confirms the agent has been trained in an environment that penalises idle capital, consistent with the LP (liquidity provider) objective.
-    \item \textbf{No action collapse}: The distribution is spread across all seven actions, indicating the policy has not degenerated to a single deterministic behaviour---a healthy sign for PPO training.
-\end{enumerate}
+Remove actions collectively hold 49.6\% of average probability mass against 45.0\% for Add actions, with Hold suppressed to 5.4\%. The policy marginally favours removal in aggregate while preferring gradual additions (Add 10\% leads all actions at 0.227) and partial rather than full withdrawals (Remove 25\% leads removal actions at 0.210). The near-absence of Hold confirms the agent has internalised the LP objective of keeping capital active. Crucially, probability mass is distributed across all seven actions with no single action dominating, indicating the policy has not collapsed to a degenerate behaviour --- a necessary condition for a meaningful learned strategy.
