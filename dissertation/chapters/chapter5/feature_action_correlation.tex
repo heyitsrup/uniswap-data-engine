@@ -1,35 +1,28 @@
-\section{Feature-Action Correlation Analysis} \label{sec:feature_action_correlation}
+\section{Feature--Action Correlation Analysis} \label{sec:feature_action_correlation}
 \includegraphics*[width=\linewidth]{figures/Feature-Action Correlation.png}
 
-\subsection{Description}
-
-This horizontal bar chart displays the Pearson correlation coefficient between each input feature and the chosen action index (higher index = more aggressive/remove actions; lower index = add or hold actions). Red bars indicate negative correlation (feature pushes toward lower-index, i.e., add/hold actions); green bars indicate positive correlation (feature pushes toward higher-index, i.e., remove actions).
+The chart displays the Pearson correlation between each state feature and the chosen action index, where positive values indicate the feature pushes the policy toward higher-indexed remove actions and negative values toward lower-indexed add actions.
 
 \subsection{Feature-by-Feature Analysis}
 
 \begin{table}[H]
 \centering
 \caption{Summary of Feature--Action Correlations}
-\begin{tabular}{llp{7cm}}
+\begin{tabular}{p{4cm} p{3cm} p{7cm}}
 \toprule
 \textbf{Feature} & \textbf{Direction} & \textbf{Interpretation} \\
 \midrule
-\texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & Agent removes/holds when more capital is idle, signalling readiness to redeploy. \\
-\texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps push toward removal actions; possible end-of-episode capital recovery. \\
+\texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & More idle capital pushes toward removal, signalling readiness to redeploy. \\
+\texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps favour removal; consistent with end-of-episode position unwinding. \\
 \texttt{duration\_norm} & Moderate positive ($\approx +0.30$) & Longer time in position pushes toward removal; manages position age. \\
 \texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & High pool utilisation encourages removal. \\
-\texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High capital utilisation (much already deployed) discourages further additions. \\
-\texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher total portfolio value correlates with lower-index (add) actions. \\
-\texttt{unrealized\_pnl\_norm} & Negative ($\approx -0.38$) & Positive unrealised PnL associated with staying in position (add/hold). \\
-\texttt{position\_pct} & Negative ($\approx -0.38$) & Larger position percentage pushes toward hold/add continuation. \\
-\texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Higher pool liquidity correlates with add-type actions. \\
-\texttt{impermanent\_loss\_abs} & Negative ($\approx -0.28$) & Larger IL encourages adding (averaging down) rather than removing. \\
-\texttt{trade\_flow\_imbalance} & Negative ($\approx -0.22$) & Imbalanced flows push toward add actions (contrary indicator). \\
-\texttt{rolling\_volatility} & Negative ($\approx -0.38$) & Higher short-term volatility counter-intuitively correlates with add actions. \\
-\texttt{volatility\_20, volatility\_5} & Negative & Both correlate negatively; agent may add during volatile fee-generating periods. \\
-\texttt{volume\_ma\_20, volume\_ma\_5} & Strongly negative ($\approx -0.60$, $-0.62$) & High volume strongly predicts add actions; volume = fee opportunity. \\
-\texttt{volume} & Negative ($\approx -0.22$) & Spot volume also correlates with adds. \\
-\texttt{price\_change\_20/5/1} & Negative ($\approx -0.22$ to $-0.28$) & Recent price appreciation associates with add actions. \\
+\texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High existing deployment discourages further additions. \\
+\texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher portfolio value correlates with add actions. \\
+\texttt{unrealized\_pnl\_norm}, \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Positive PnL, larger position size, and deeper pool liquidity all reinforce staying in or adding to position. \\
+\texttt{impermanent\_loss\_abs} & Negative ($\approx -0.28$) & Higher IL encourages adding rather than removing. \\
+\texttt{rolling\_volatility}, \texttt{volatility\_5}, \texttt{volatility\_20} & Negative ($\approx -0.38$) & Higher volatility correlates with add actions; consistent with volatility driving fee-generating volume. \\
+\texttt{volume\_ma\_5}, \texttt{volume\_ma\_20}, \texttt{volume} & Strongly negative ($\approx -0.60$ to $-0.22$) & High volume is the strongest add-trigger; volume directly signals fee generation opportunity. \\
+\texttt{price\_change\_1/5/20} & Negative ($\approx -0.22$ to $-0.28$) & Recent price appreciation associates with add actions. \\
 \texttt{price} & Strongly negative ($\approx -0.62$) & Higher absolute price correlates with add-type actions. \\
 \texttt{reserve\_ratio} & Near-zero & Minimal influence on action selection. \\
 \bottomrule
@@ -39,8 +32,8 @@ This horizontal bar chart displays the Pearson correlation coefficient between e
 \subsection{Key Takeaways}
 
 \begin{enumerate}
-    \item \textbf{Volume is the dominant add-trigger}: \texttt{volume\_ma\_5} and \texttt{price} exhibit the strongest negative correlations ($\approx -0.60$), indicating the agent has learned that high trading volume (and thus fee generation potential) justifies deploying more liquidity.
-    \item \textbf{Time and capital availability drive removal}: The agent removes liquidity as the episode progresses (\texttt{timestep\_norm}) and when significant capital remains undeployed (\texttt{available\_capital\_norm}), suggesting an end-of-episode position unwinding strategy.
-    \item \textbf{IL does not trigger removal}: Notably, high \texttt{impermanent\_loss\_abs} is associated with add actions, not remove actions. This may indicate the agent has learned to accept short-term IL in anticipation of fee recovery, or it could represent a suboptimal learned behaviour.
-    \item \textbf{Volatility promotes adds}: Both short and medium-term volatility metrics correlate negatively (add direction), which is economically rational since AMM fee income is proportional to trading volume, which rises with volatility.
+    \item \textbf{Volume is the dominant add-trigger}: \texttt{volume\_ma\_5} and \texttt{price} exhibit the strongest negative correlations ($\approx -0.60$), indicating the agent has learned that high trading volume justifies deploying more liquidity to capture fees.
+    \item \textbf{Time and capital availability drive removal}: The agent removes liquidity as the episode progresses (\texttt{timestep\_norm}) and when significant capital remains undeployed (\texttt{available\_capital\_norm}), consistent with an end-of-episode unwinding strategy.
+    \item \textbf{IL does not trigger removal}: High \texttt{impermanent\_loss\_abs} is associated with add actions, not remove actions. This may reflect the agent accepting short-term IL in anticipation of fee recovery, though it may also represent a limitation of the learned policy.
+    \item \textbf{Volatility promotes adds}: Short and medium-term volatility metrics both correlate in the add direction, which is economically rational since AMM fee income rises with volatility-driven trading volume.
 \end{enumerate}

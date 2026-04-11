@@ -1,72 +1,26 @@
-\section{Evaluation Episode}
+\section{Evaluation Episode} \label{sec:eval_episode}
 \includegraphics*[width=\linewidth]{figures/Evaluation Episode.png}
 
-\subsection{Description}
+\subsection{Cumulative Reward}
 
-The evaluation episode dashboard presents six sub-plots capturing one complete deployment of the trained PPO agent over 100 environment steps. The agent begins with \$10{,}000 in initial capital and interacts with a single liquidity pool, choosing among seven discrete actions: \textit{Hold}, \textit{Add 10\%}, \textit{Add 20\%}, \textit{Add 33\%}, \textit{Remove 25\%}, \textit{Remove 50\%}, and \textit{Remove 100\%}.
+The cumulative reward rises from approximately $0$ at step $0$ to roughly $0.0028$ by step $100$. The curve is initially flat (steps 0--20), accelerates significantly between steps 20 and 60, then plateaus. The early flat phase corresponds to conservative Hold and small-add actions accumulating little fee income; the acceleration from step 20 onwards coincides with more aggressive capital deployment; and the plateau after step 70 reflects near-complete deployment with diminishing marginal gains. The small absolute magnitude ($\sim 10^{-3}$) is consistent with a reward normalised by portfolio value.
 
-\subsection{Sub-plot Analysis}
+\subsection{Portfolio Value \& Action Decisions}
 
-\subsubsection*{Cumulative Reward (Top-Left)}
+Portfolio value declines monotonically from \$10,000 to approximately \$9,965, a drawdown of roughly 0.35\% attributable entirely to impermanent loss. During steps 0--55, the agent alternates between Hold, Add 10\%, and Add 20\%, gradually reducing available capital. Around steps 55--65, a Remove 100\% action is followed by aggressive re-entry via Add 33\%, producing the sharp transitions visible in the capital allocation chart. From step 65 onward the agent makes only small adjustments, indicating a near-optimal allocation has been found. The net PnL chart confirms the portfolio value decline is a structural IL cost, not a fee shortfall.
 
-The cumulative reward curve exhibits a clear positive trend, rising from approximately $0$ at step $0$ to roughly $0.0028$ by step $100$. The curve is initially flat (steps 0--20), then accelerates significantly between steps 20 and 60, before plateauing near the end. This shape suggests that:
-\begin{itemize}
-    \item The early phase involves the agent maintaining conservative positions (Hold or small additions), accumulating little fee income.
-    \item A regime shift near step 20--25 triggers more aggressive deployment, coinciding with the acceleration in rewards.
-    \item The plateau after step 70 may reflect near-complete capital deployment with diminishing marginal gains.
-\end{itemize}
+\subsection{Fee Income vs.\ Impermanent Loss per Step}
 
-The reward signal is small in absolute magnitude ($\sim 10^{-3}$), consistent with a reward normalised by portfolio value, reflecting incremental fee income net of impermanent loss (IL).
+Fee income spikes sporadically, most notably around steps 15--20 and 45--50, driven by periods of high volume or price volatility. The largest spike ($\sim$\$1.05) at step 47 substantially exceeds any IL incurred at that point. Impermanent loss is generally lower in magnitude than fees across most steps, though it temporarily approaches fee income around step 20. Both quantities approach zero after step 70, consistent with reduced capital activity in the later phase of the episode.
 
-\subsubsection*{Portfolio Value \& Action Decisions (Top-Centre)}
+\subsection{Capital Allocation Over Time}
 
-Portfolio value (purple line) declines monotonically from \$10{,}000 to approximately \$9{,}965 across the episode, implying a total drawdown of roughly 0.35\%. The coloured background bands represent actions taken at each step. Observations include:
-\begin{itemize}
-    \item \textbf{Steps 0--55}: The agent alternates between Hold, Add 10\%, and Add 20\% actions, corresponding to a gradual reduction in available capital as funds are deployed.
-    \item \textbf{Steps 55--65}: A large Remove 100\% action is taken (visible as the tan/yellow band), followed by aggressive re-entry (Add 33\% or Add 20\%), causing the sharp dips and recoveries visible in the capital allocation plot.
-    \item \textbf{Steps 65--100}: The agent predominantly holds its position or makes small adjustments, implying it finds the current allocation near-optimal.
-\end{itemize}
+The stacked area chart shows three to four major rebalancing events as sharp transitions between available capital (blue) and deployed capital (orange). The agent deploys virtually all \$10,000 on multiple occasions, with Remove 100\% withdrawals followed immediately by full re-deployment, indicating opportunistic liquidity recycling rather than conservative diversification.
 
-The continuous downward drift of portfolio value below the initial capital dashed line (\$10{,}000) is entirely attributable to impermanent loss, as the net PnL chart confirms positive cumulative profit from fees.
+\subsection{Net PnL --- Cumulative Fees Minus IL}
 
-\subsubsection*{Fee Income vs.\ Impermanent Loss per Step (Top-Right)}
-
-This chart plots per-step fee income (green) and impermanent loss (orange), with shaded regions indicating surplus. Key findings:
-\begin{itemize}
-    \item Fee income spikes occur sporadically (notably around steps 15--20 and steps 45--50), coinciding with periods of high trading volume or volatile price moves, both of which drive pool fees.
-    \item Impermanent loss is generally lower in magnitude than fees for most steps, but occasionally nearly matches fee income (e.g., step 20).
-    \item The largest fee spike ($\sim$\$1.05 USD) at approximately step 47 substantially exceeds any IL incurred, representing a highly profitable moment.
-    \item Late in the episode (steps 70--100), both fees and IL approach zero, consistent with a quiet market phase or reduced capital deployment.
-\end{itemize}
-
-\subsubsection*{Capital Allocation Over Time (Bottom-Left)}
-
-The stacked area chart separates available capital (blue) from deployed capital in Pool 0 (orange). Three to four major rebalancing events are visible as sharp transitions between orange and blue:
-\begin{itemize}
-    \item The agent deploys virtually all capital ($\sim$\$10{,}000) multiple times, leaving near-zero available capital between episodes.
-    \item Large withdrawals (Remove 100\%) are followed immediately by full re-deployment, suggesting the agent is opportunistically recycling liquidity.
-    \item The agent does not exhibit a conservative diversification strategy; it prefers full deployment over partial allocation.
-\end{itemize}
-
-\subsubsection*{Net PnL -- Cumulative Fees Minus IL (Bottom-Centre)}
-
-The net PnL curve rises from \$0 to a final value of \$+6.34, demonstrating that the agent is profitable over the evaluation episode. The curve shows:
-\begin{itemize}
-    \item Steady profit accumulation from step 0 to step 50, with a sharp accelerating gain around steps 20--50 consistent with the fee spikes observed above.
-    \item A brief plateau or slight dip near step 50 when IL temporarily spikes.
-    \item Continued profit growth through steps 50--65, followed by near-flat PnL for the remainder of the episode.
-    \item A final net PnL of \$6.34 on \$10{,}000 of initial capital represents a \textbf{return of approximately 0.063\%} per evaluation episode. When annualised, this could represent meaningful yield if the episode corresponds to a short time window (e.g., hours to days).
-\end{itemize}
-
-\subsubsection*{Action Timeline (Bottom-Right)}
-
-The action timeline bar chart visualises the sequence of actions at each step. Observations:
-\begin{itemize}
-    \item The agent takes an action at virtually every step (no extended Hold-only phases).
-    \item There is a marked shift around step 55: prior to this, Add actions dominate; after, Remove and re-Add cycles become more frequent.
-    \item The diversity of actions taken confirms the agent has learned a nuanced policy rather than collapsing to a single action.
-\end{itemize}
+The net PnL curve rises from \$0 to a final value of \$+6.34, confirming the agent is profitable over the evaluation episode. Profit accumulates steadily from step 0 to step 50, accelerating around the large fee spike at step 47, before a brief dip when IL temporarily spikes near step 50. Growth continues through steps 50--65, after which PnL is approximately flat for the remainder of the episode. The final net PnL of \$6.34 on \$10,000 initial capital represents a return of approximately 0.063\% over the 100-step episode.
 
 \subsection{Summary}
 
-The evaluation episode demonstrates a profitable agent generating \$6.34 net profit with a 0.35\% portfolio value drawdown attributable to IL. The agent exhibits dynamic rebalancing behaviour, deploying capital aggressively to capture fee income while periodically withdrawing and re-entering positions.
+The evaluation episode demonstrates a profitable agent generating \$6.34 net profit against a 0.35\% portfolio value drawdown attributable to IL. The diversity of actions taken across all seven categories, combined with the clear two-phase structure of capital deployment, confirms the agent has learned a nuanced rebalancing policy rather than collapsing to a degenerate strategy.
