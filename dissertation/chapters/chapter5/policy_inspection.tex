@@ -3,28 +3,8 @@
 
 \subsection{Action Probability Heatmap}
 
-The heatmap rows correspond to each discrete action; columns represent timesteps (0--100). Colour intensity denotes probability, with dark red ($\approx 1.0$) indicating near-certainty and pale yellow ($\approx 0.0$) indicating negligible probability. Add 10\% and Add 20\% show frequently high probabilities in the early phase (steps 0--55), with several near-deterministic decisions visible as dark cells. Add 33\% appears less frequently, at steps 5--10, 20--25, and again around steps 65--80. Remove 25\% becomes prominent after step 55, with strong activations from steps 60--100 marking a clear regime shift toward position management. Remove 50\% and Remove 100\% remain sparse, with Remove 100\% spiking notably around steps 5 and 45 corresponding to the full withdrawals observed in §~\ref{sec:eval_episode}. Hold carries low probability throughout.
-
-The heatmap confirms a two-phase strategy: an \textit{accumulation phase} (steps 0--55) dominated by Add actions, and a \textit{management/harvesting phase} (steps 55--100) where Remove 25\% becomes dominant.
+The heatmap rows correspond to each discrete action; columns represent timesteps (0--100). Colour intensity denotes probability, with dark red ($\approx 1.0$) indicating near-certainty and pale yellow ($\approx 0.0$) indicating negligible probability. Add 10\% and Add 20\% show frequently high probabilities in the early phase (steps 0--55), with several near-deterministic decisions visible as dark cells. Add 33\% appears less frequently, at steps 5--10, 20--25, and again around steps 65--80. Remove 25\% becomes prominent after step 55, with strong activations from steps 60--100 marking a clear regime shift toward position management. Remove 50\% and Remove 100\% remain sparse, with Remove 100\% spiking notably around steps 5 and 45 corresponding to the full withdrawals observed in §~\ref{sec:eval_episode}. Hold carries low probability throughout. The heatmap confirms a two-phase strategy: an \textit{accumulation phase} (steps 0--55) dominated by Add actions, and a \textit{management/harvesting phase} (steps 55--100) where Remove 25\% becomes dominant.
 
 \subsection{Mean Action Probability (Policy Bias)}
-
-\begin{table}[H]
-\centering
-\caption{Mean Action Probabilities (Policy Bias)}
-\begin{tabular}{lcc}
-\toprule
-\textbf{Action} & \textbf{Mean Probability} & \textbf{Category} \\
-\midrule
-Add 10\% & 0.227 & Add \\
-Remove 25\% & 0.210 & Remove \\
-Add 33\% & 0.165 & Add \\
-Remove 50\% & 0.149 & Remove \\
-Remove 100\% & 0.137 & Remove \\
-Add 20\% & 0.058 & Add \\
-Hold & 0.054 & Neutral \\
-\bottomrule
-\end{tabular}
-\end{table}
 
 Remove actions collectively hold 49.6\% of average probability mass against 45.0\% for Add actions, with Hold suppressed to 5.4\%. The policy marginally favours removal in aggregate while preferring gradual additions (Add 10\% leads all actions at 0.227) and partial rather than full withdrawals (Remove 25\% leads removal actions at 0.210). The near-absence of Hold confirms the agent has internalised the LP objective of keeping capital active. Crucially, probability mass is distributed across all seven actions with no single action dominating, indicating the policy has not collapsed to a degenerate behaviour --- a necessary condition for a meaningful learned strategy.
