@@ -36,8 +36,8 @@
 \setlength{\parindent}{0in}
 \setlength{\parskip}{6pt}
 
-\newcommand{\doublespaced}{
-   \renewcommand{\baselinestretch}{1.6}
+\newcommand{\onehalfspacing}{
+   \renewcommand{\baselinestretch}{1.3}
    \renewcommand{\arraystretch}{0.75}
    \selectfont
    }
@@ -140,7 +140,7 @@
    \textcopyright\ Copyright \@author, \@date
    \end{center}
    \vspace*{\stretch{2}}
-   \doublespaced
+   \onehalfspacing
    \newpage
    \pagestyle{fancy}
    % remainder
