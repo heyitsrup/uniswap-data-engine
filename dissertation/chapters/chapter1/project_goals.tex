@@ -1,3 +1,17 @@
 \section{Project Goals}
-\input{chapters/chapter1/aims}
-\input{chapters/chapter1/objectives}
+\subsection{Aims}
+The main aims of this project are as follows:
+\begin{enumerate}
+    \item Design and implement a high-performance on-chain data engine capable of ingesting, processing, and aligning historical AMM event data for downstream analytical use.
+    \item Understand the dynamics of liquidity provision and impermanent loss within AMMs through data-driven feature engineering and metric computation.
+    \item Develop and validate a reinforcement learning agent to validate data engine output quality through the emergence of a learnable policy, serving as an empirical evaluation of the engine's output quality.
+\end{enumerate}
+
+\subsection{Objectives}
+During the completion of this project, I have the following measurable objectives:
+\begin{enumerate}
+    \item \textbf{Data ingestion}: collect $\geq$ 100,000 historical swap and liquidity events from Uniswap V3 pools via the Codex.io API, with full pagination and error handling.
+    \item \textbf{Data engine}: build a C++ engine that computes meaningful features (volatility, trade imbalance, liquidity utilisation, impermanent loss estimates), and outputs a clean time-indexed feature dataset.
+    \item \textbf{RL validation}: implement a Gymnasium simulation environment and train a PPO agent to allocate liquidity within the pool using the engineered features, with reward defined as fee income minus impermanent loss.
+    \item \textbf{Evaluation}: evaluate training convergence and explained variance of the learned value function to assess whether engineered features encode sufficient structure for a stable policy to emerge.
+\end{enumerate}

@@ -14,7 +14,7 @@ As trading activity shifts reserves, price adjusts automatically. A full formal 
 %     \item Why concentrated liquidity increases capital efficiency but complicates LP decisions
 % \end{itemize}
 
-Uniswap V3 extends the constant product model with \textbf{concentrated liquidity}: instead of spreading liquidity uniformly across all prices $(0, \infty)$, liquidity providers (LPs) can allocate capital within a specific price range $[P_a, P_b]$ \cite{adams_2021}. 
+Uniswap V3 extends the constant product model with \textbf{concentrated liquidity}: instead of spreading liquidity uniformly across all prices $[0, \infty]$, liquidity providers (LPs) can allocate capital within a specific price range $[P_a, P_b]$ \cite{adams_2021}. 
 
 Price ranges are defined by \textbf{ticks}: the smallest discrete unit representing a change in the market. Liquidity within a range only earns fees when the current pool price is within $[P_a, P_b]$; once the price moves outside this range, the position becomes entirely a single-asset and the fee accrual ceases. 
 
