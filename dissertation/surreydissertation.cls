@@ -83,7 +83,7 @@
 \newcommand{\urn}[1]{\def\@urn{#1}}
 
 \renewcommand{\maketitle}{
-   \singlespaced
+   \onehalfspacing
    \begin{titlepage}
    \begin{center}
    \vspace*{\stretch{1.5}}

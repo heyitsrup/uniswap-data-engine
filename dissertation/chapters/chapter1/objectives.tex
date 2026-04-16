@@ -1,8 +1,0 @@
-\subsection{Objectives}
-During the completion of this project, I have the following measurable objectives:
-\begin{enumerate}
-    \item \textbf{Data ingestion}: collect $\geq$ 100,000 historical swap and liquidity events from Uniswap V3 pools via the Codex.io API, with full pagination and error handling.
-    \item \textbf{Data engine}: build a C++ engine that computes meaningful features (volatility, trade imbalance, liquidity utilisation, impermanent loss estimates), and outputs a clean time-indexed feature dataset.
-    \item \textbf{RL validation}: implement a Gymnasium simulation environment and train a PPO agent to allocate liquidity within the pool using the engineered features, with reward defined as fee income minus impermanent loss.
-    \item \textbf{Evaluation}: evaluate training convergence and explained variance of the learned value function to assess whether engineered features encode sufficient structure for a stable policy to emerge.
-\end{enumerate}
