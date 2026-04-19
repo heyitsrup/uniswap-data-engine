@@ -16,7 +16,21 @@ As trading activity shifts reserves, price adjusts automatically. A full formal 
 
 Uniswap V3 extends the constant product model with \textbf{concentrated liquidity}: instead of spreading liquidity uniformly across all prices $[0, \infty]$, liquidity providers (LPs) can allocate capital within a specific price range $[P_a, P_b]$ \cite{adams_2021}. 
 
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/cl-illustration.png}
+    \caption{Price curve illustrating concentrated liquidity vs. full-range liquidity. \protect\cite{docs_balancer_cl}}
+    \label{fig:concentrated_liquidity}
+\end{figure}
+
 Price ranges are defined by \textbf{ticks}: the smallest discrete unit representing a change in the market. Liquidity within a range only earns fees when the current pool price is within $[P_a, P_b]$; once the price moves outside this range, the position becomes entirely a single-asset and the fee accrual ceases. 
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/what_is_a_tick.jpg}
+    \caption{A visual of the tick structure - showing how price ranges are divided into discrete ticks \protect\cite{rareskills_io}}
+    \label{fig:tick_structure}
+\end{figure}
 
 The Uniswap V3 white paper demonstrates capital efficiency improvements of up to 4000x compared to V2 for equivalent price ranges \cite{adams_2021}, however, this efficiency comes at the cost of active position management: LPs must continuously monitor price and rebalance positions to remain in range, transforming liquidity provision from a passive into an active portfolio management problem.
 
@@ -43,3 +57,10 @@ Impermanent loss (IL) arises when the price ratio of pooled assets diverges from
 For a price ratio $r = P_t/P_0$, where $P_0$ is the price at deposit and $P_t$ is the current price, the impermanent loss is: $$IL(r) = \frac{2 \sqrt{r}}{1+r} - 1$$ This function is symmetric in log-price space and always non-positive: IL is zero when $r = 1$ and grows in magnitude as price diverges in either direction. A price doubling $(r = 2)$ results in approximately 5.7\% IL, while a 4x move results in approximately 20\% IL \cite{pintail_2019}. A full derivation from first principles is provided in Appendix~\ref{appendix:il}.
 
 The relationship between fee income and impermanent loss defines the core trade-off for any LP strategy: fees accumulate continuously while the position remains in range, but IL can silently erode and potentially outweigh those fees during volatile periods.
+
+\begin{figure}[ht]
+    \centering
+    \includegraphics[width=0.85\linewidth]{figures/impermanent-loss.png}
+    \caption{Impermanent loss curve plotting $IL\%$ against the price ratio $r$ \protect\cite{docs_balancer_il}}
+    \label{fig:tick_structure}
+\end{figure}

@@ -7,16 +7,194 @@ The ingestion layer is responsible for deserialising raw CSV event data into typ
 
 Loading is performed by \texttt{data\_loader.cpp}, which parses each file row-by-row, validates that required numeric fields are well-formed, and rejects malformed rows with a logged count rather than a hard failure. Deduplication is applied on the composite key \texttt{(block\_number, log\_index)}, which uniquely identifies an event within the Ethereum event log; any record appearing more than once is discarded. The loader returns a \texttt{LoadResult} struct that surfaces counts of duplicates removed and malformed rows skipped, providing an audit trail for later assessment. Events are sorted by timestamp after loading to guarantee strict chronological ordering, since the Codex API query returns records in descending order and any inversion would corrupt pool state reconstruction downstream.
 
+\begin{algorithm}[H]
+\caption{Event Ingestion and Deduplication}
+\label{alg:ingestion}
+\begin{algorithmic}[1]
+\Require Path to raw CSV file $F$, expected field count $k$
+\Ensure Clean, deduplicated, chronologically sorted event list $\mathcal{E}$
+
+\State $\mathcal{E} \gets \emptyset$ \Comment{Output event list}
+\State $\textit{seen} \gets \emptyset$ \Comment{Hash set of processed keys}
+\State $\textit{malformed} \gets 0$, $\textit{duplicates} \gets 0$
+
+\ForAll{rows $r$ in $F$ (skipping header)}
+    \If{$|\text{fields}(r)| \neq k$}
+        \State $\textit{malformed} \mathrel{+}= 1$ ; \textbf{continue}
+    \EndIf
+    \State Parse $r$ into typed event struct $e$
+    \State $\textit{key} \gets e.\textit{tx\_hash} \,\|\, e.\textit{log\_index}$
+        \Comment{Unique Ethereum event identifier}
+    \If{$\textit{key} \in \textit{seen}$}
+        \State $\textit{duplicates} \mathrel{+}= 1$ ; \textbf{continue}
+    \EndIf
+    \State $\textit{seen}.\text{insert}(\textit{key})$
+    \State $\mathcal{E}.\text{append}(e)$
+\EndFor
+
+\State Sort $\mathcal{E}$ ascending by $e.\textit{timestamp}$
+    \Comment{API returns descending order; inversion required}
+\State \Return $\mathcal{E}$, $\textit{malformed}$, $\textit{duplicates}$
+\end{algorithmic}
+\end{algorithm}
+
+
+
 \subsection{Stage 2 \textemdash{} Aggregation}
 The aggregation stage is the computational core of the engine. It is orchestrated by \texttt{time\_windowing.cpp}, which partitions the event stream into fixed-duration windows and coordinates three subordinate modules: \texttt{pool\_state}, \texttt{metrics\_calculator}, and \texttt{feature\_engineer}, to produce one fully populated \texttt{PoolMetrics} record per pool per window. The coordinator maintains one instance of PoolState and one \texttt{RollingVolatilityBuffer} per pool for the duration of the aggregation pass; these are the only two stateful objects in the engine, and their lifetime spans all windows to ensure continuity of tick tracking and rolling statistics across boundaries.
+
+\begin{algorithm}[H]
+\caption{Time-Window Aggregation Pass}
+\label{alg:aggregation}
+\begin{algorithmic}[1]
+\Require Swap events $\mathcal{S}$, liquidity events $\mathcal{L}$,
+         window duration $\Delta T$, volatility lookback $N$
+\Ensure Per-pool, per-window feature dataset $\mathcal{D}$
+
+\ForAll{pools $\rho$ in $\mathcal{S} \cup \mathcal{L}$}
+    \State Filter and sort $\mathcal{S}_\rho$, $\mathcal{L}_\rho$ by timestamp
+    \State $t_\text{min} \gets \min(\mathcal{S}_\rho[0].\textit{ts},\, \mathcal{L}_\rho[0].\textit{ts})$
+    \State $t_\text{max} \gets \max(\mathcal{S}_\rho[-1].\textit{ts},\, \mathcal{L}_\rho[-1].\textit{ts})$
+    \State Initialise $\textit{PoolState}(\rho)$, $\textit{VolBuffer}(N)$,
+           cursors $c_s \gets 0$, $c_l \gets 0$
+    \State $t \gets t_\text{min}$
+
+    \While{$t \le t_\text{max}$}
+        \State $t' \gets t + \Delta T$
+
+        \State \textit{// Advance pool state — uses cursors, does not re-scan}
+        \State $\tau, \mathcal{P} \gets$ \Call{AdvancePoolState}{$c_s, c_l, t, t'$}
+            \Comment{Algorithm \ref{alg:pool_state}}
+
+        \State \textit{// Slice window events (stateless)}
+        \State $W_s \gets \{e \in \mathcal{S}_\rho : t \le e.\textit{ts} < t'\}$
+        \State $W_l \gets \{e \in \mathcal{L}_\rho : t \le e.\textit{ts} < t'\}$
+
+        \State $\textit{price} \gets$ \Call{ComputePriceMetrics}{$W_s, t, t'$}
+            \Comment{TWAP, OHLC, log return}
+        \State $\textit{vol} \gets$ \Call{ComputeVolumeMetrics}{$W_s$}
+            \Comment{Directional volume split}
+
+        \State $\textit{VolBuffer}.\text{push}(\textit{price}.\textit{log\_return})$
+            \Comment{Update rolling window before querying}
+
+        \State $\textbf{f} \gets$ \Call{ComputeAllFeatures}{$\textit{VolBuffer}, \textit{vol},
+               \textit{price}, \tau, W_l$}
+            \Comment{Algorithm \ref{alg:features}}
+
+        \State Assemble $\textit{PoolMetrics}$ record from
+               $\textit{price}$, $\textit{vol}$, snapshot$(\mathcal{P})$, $\textbf{f}$
+        \State $\mathcal{D}[\rho].\text{append}(\textit{PoolMetrics})$
+        \State $t \gets t'$
+    \EndWhile
+\EndFor
+\State \Return $\mathcal{D}$
+\end{algorithmic}
+\end{algorithm}
+
+
 
 Pool state reconstruction is handled by \texttt{pool\_state.cpp}. A \texttt{PoolState} object tracks the active price tick and the set of open liquidity positions across the entire event history of a pool. Tick derivation from swap events uses the formula $\text{tick} = \lfloor \log(|{\Delta y}| / |{\Delta x}|) / \log(1.0001) \rfloor$, applied to the token flow ratio of each swap, since the sqrtPriceX96 field present in the raw Uniswap V3 contract logs is not surfaced by the Codex API. 
 
 Liquidity positions are maintained in a \texttt{std::map} keyed by the triple \texttt{(maker, tick\_lower, tick\_upper)}, mirroring the contract-level identifier used by Uniswap V3. Mint events add to or create a position under this key; burn events decrement the corresponding entry and remove it when the net amount reaches zero. 
 
+\begin{algorithm}[H]
+\caption{Pool State Reconstruction via Event Replay}
+\label{alg:pool_state}
+\begin{algorithmic}[1]
+\Require Sorted swap events $\mathcal{S}$, sorted liquidity events $\mathcal{L}$,
+         window interval $[t_\text{start}, t_\text{end})$,
+         persistent cursors $c_s$, $c_l$ (carry over between windows)
+\Ensure Updated \textit{PoolState}: current tick $\tau$, open position map $\mathcal{P}$
+
+\While{$c_s < |\mathcal{S}|$ \textbf{and} $\mathcal{S}[c_s].\textit{ts} < t_\text{end}$
+       \textbf{or} $c_l < |\mathcal{L}|$ \textbf{and} $\mathcal{L}[c_l].\textit{ts} < t_\text{end}$}
+
+    \State $\textit{haveSwap} \gets c_s < |\mathcal{S}|$ \textbf{and} $\mathcal{S}[c_s].\textit{ts} < t_\text{end}$
+    \State $\textit{haveLiq}  \gets c_l < |\mathcal{L}|$ \textbf{and} $\mathcal{L}[c_l].\textit{ts} < t_\text{end}$
+
+    \If{\textit{haveSwap} \textbf{and} \textit{haveLiq}}
+        \If{$\mathcal{S}[c_s].\textit{ts} \le \mathcal{L}[c_l].\textit{ts}$}
+            \State \Call{ApplySwap}{$\mathcal{S}[c_s]$} ; $c_s \mathrel{+}= 1$
+        \Else
+            \State \Call{ApplyLiquidity}{$\mathcal{L}[c_l]$} ; $c_l \mathrel{+}= 1$
+        \EndIf
+    \ElsIf{\textit{haveSwap}}
+        \State \Call{ApplySwap}{$\mathcal{S}[c_s]$} ; $c_s \mathrel{+}= 1$
+    \Else
+        \State \Call{ApplyLiquidity}{$\mathcal{L}[c_l]$} ; $c_l \mathrel{+}= 1$
+    \EndIf
+\EndWhile
+
+\vspace{0.5em}
+
+\Function{ApplySwap}{swap $s$}
+    \State $p \gets |s.\textit{amount1}| / |s.\textit{amount0}|$
+    \State $\tau \gets \lfloor \log(p) / \log(1.0001) \rfloor$
+        \Comment{Uniswap V3 tick formula}
+\EndFunction
+
+\vspace{0.5em}
+
+\Function{ApplyLiquidity}{event $e$}
+    \State $\textit{key} \gets e.\textit{maker} \,\|\, e.\textit{tick\_lower} \,\|\, e.\textit{tick\_upper}$
+    \If{$e.\textit{type} = \textsc{Mint}$}
+        \State $\mathcal{P}[\textit{key}].\textit{amount0} \mathrel{+}= |e.\textit{amount0}|$
+        \State $\mathcal{P}[\textit{key}].\textit{amount1} \mathrel{+}= |e.\textit{amount1}|$
+    \ElsIf{$e.\textit{type} = \textsc{Burn}$}
+        \State $\mathcal{P}[\textit{key}].\textit{amount0} \mathrel{-}= |e.\textit{amount0}|$
+        \State $\mathcal{P}[\textit{key}].\textit{amount1} \mathrel{-}= |e.\textit{amount1}|$
+        \If{$\mathcal{P}[\textit{key}].\textit{amount0} < \varepsilon$
+            \textbf{and} $\mathcal{P}[\textit{key}].\textit{amount1} < \varepsilon$}
+            \State Remove $\textit{key}$ from $\mathcal{P}$
+                \Comment{Position fully withdrawn}
+        \EndIf
+    \EndIf
+\EndFunction
+\end{algorithmic}
+\end{algorithm}
+
+
+
 To avoid rescanning the full event array on each window boundary, \texttt{advance\_pool\_state()} uses persistent index cursors into the sorted swap and liquidity vectors, advancing each cursor only as far as the current window end. This reduces the overall complexity of the aggregation pass from $O(W \times N)$ to $O(N)$, where $W$ is the number of windows and $N$ the total event count. At the close of each window, the mutable state is captured as an immutable PoolStateSnapshot and handed to the feature layer.
 
 Per-window price and volume statistics are computed by \texttt{metrics\_calculator.cpp}. The time-weighted average price (TWAP) is calculated by weighting each observed swap price by the fraction of the window duration for which that price persisted — formally, each observation $P_i$ receives weight $(t_{i+1}- t_i)/\Delta T $, where $\Delta T$ is the window duration and the final observation is held until the window boundary. This produces a TWAP that respects the step-function nature of on-chain price — price only changes when a swap occurs and is constant between events, consistent with the event-driven data characteristics discussed in §~\ref{sec:event_driven}. OHLC values and median price are derived from the same swap sequence. 
+
+\begin{algorithm}[H]
+\caption{Time-Weighted Average Price (TWAP) and OHLC}
+\label{alg:twap}
+\begin{algorithmic}[1]
+\Require Window swap events $W_s$ (chronologically sorted),
+         window bounds $[t_\text{start}, t_\text{end})$
+\Ensure Price metrics: TWAP, open, high, low, close, median, log return
+
+\State $\Delta T \gets t_\text{end} - t_\text{start}$
+\State $P \gets [(e.\textit{ts},\; |e.\textit{amt1}| / |e.\textit{amt0}|) \mid e \in W_s,\; e.\textit{amt0} \neq 0]$
+
+\If{$P = \emptyset$}
+    \State \Return zero-valued metrics
+\EndIf
+
+\State $p_\text{open} \gets P[0].p$, $p_\text{close} \gets P[-1].p$
+\State $p_\text{high} \gets \max_i P[i].p$, $p_\text{low} \gets \min_i P[i].p$
+\State $p_\text{med} \gets \text{median}(\{P[i].p\})$
+
+\State $\textit{TWAP} \gets 0$
+\For{$i = 0$ \textbf{to} $|P|-1$}
+    \State $t_s \gets \max(P[i].t,\; t_\text{start})$
+    \State $t_e \gets \min(P[i+1].t,\; t_\text{end})$
+        \hspace{1em} \Comment{$P[|P|].t \coloneqq t_\text{end}$ for the final observation}
+    \State $w_i \gets (t_e - t_s) / \Delta T$
+    \State $\textit{TWAP} \mathrel{+}= P[i].p \cdot w_i$
+\EndFor
+
+\State $r \gets \ln(p_\text{close} / p_\text{open})$
+\State \Return TWAP, $p_\text{open}$, $p_\text{close}$, $p_\text{high}$,
+       $p_\text{low}$, $p_\text{med}$, $r$
+\end{algorithmic}
+\end{algorithm}
+
+
 
 Directional volume is computed by splitting swap flows on the sign of \texttt{amount0}: positive values indicate \texttt{token0} entering the pool (buy pressure) and negative values indicate \texttt{token0} leaving (sell pressure), following Uniswap V3's signed token flow convention. The \texttt{RollingVolatilityBuffer} holds a fixed-length deque of per-window log returns; each window pushes the current log return and the deque evicts the oldest entry once capacity is reached, so \texttt{volatility()} at any point returns the standard deviation over the trailing $N$ windows as configured at runtime.
 
@@ -27,6 +205,58 @@ The four engineered features described in Table \ref{tab:engineered_features} ar
     \item Liquidity utilisation is the fraction of mint-type LiquidityEvent records within the window whose tick range satisfies $\text{tick\_lower} \leq \text{current\_tick} < \text{tick\_upper}$.
     \item The impermanent loss estimate applies the closed-form expression $\text{IL}(r) = 2\sqrt{r}/(1+r) - 1$ to the window's open-to-close price ratio $r$; guards are applied for degenerate inputs ($r \leq 0$, non-finite values, and zero open price), and the result is clamped to $(-\infty, 0]$ to prevent floating-point arithmetic from producing spurious small positive values. 
 \end{itemize}
+
+\begin{algorithm}[H]
+\caption{Engineered Feature Computation}
+\label{alg:features}
+\begin{algorithmic}[1]
+\Require Rolling volatility buffer \textit{VolBuf},
+         volume metrics $V$, price metrics $P$,
+         current tick $\tau$, window liquidity events $W_l$
+
+\vspace{0.4em}
+\State \textbf{Feature 1 — Rolling Volatility}
+\State \hspace{1em} $\sigma \gets \textit{VolBuf}.\textit{volatility}()$
+    \Comment{Sample std.\ dev.\ of trailing $N$ log returns}
+
+\vspace{0.4em}
+\State \textbf{Feature 2 — Trade Flow Imbalance}
+\If{$V.\textit{total} < \varepsilon$}
+    \State $\textit{TFI} \gets 0$
+\Else
+    \State $\textit{TFI} \gets \text{clamp}\!\left(
+        \dfrac{V.\textit{buy} - V.\textit{sell}}{V.\textit{total}},\;
+        -1,\; 1\right)$
+\EndIf
+
+\vspace{0.4em}
+\State \textbf{Feature 3 — Liquidity Utilisation}
+\State $n_\text{total} \gets 0$,\; $n_\text{in} \gets 0$
+\ForAll{mint events $e \in W_l$}
+    \State $n_\text{total} \mathrel{+}= 1$
+    \If{$e.\textit{tick\_lower} \le \tau < e.\textit{tick\_upper}$}
+        \Comment{Uniswap V3 in-range condition}
+        \State $n_\text{in} \mathrel{+}= 1$
+    \EndIf
+\EndFor
+\State $\textit{LU} \gets n_\text{total} > 0 \;?\; n_\text{in} / n_\text{total} \;:\; 0$
+
+\vspace{0.4em}
+\State \textbf{Feature 4 — Impermanent Loss Estimate}
+\If{$P.\textit{open} < \varepsilon$ \textbf{or} $P.\textit{close} < \varepsilon$}
+    \State $\textit{IL} \gets 0$
+\Else
+    \State $r \gets P.\textit{close} / P.\textit{open}$
+    \State $\textit{IL} \gets \min\!\left(0,\; \dfrac{2\sqrt{r}}{1+r} - 1\right)$
+        \Comment{Closed-form IL; clamped $\le 0$}
+\EndIf
+
+\vspace{0.4em}
+\State \Return $(\sigma,\; \textit{TFI},\; \textit{LU},\; \textit{IL})$
+\end{algorithmic}
+\end{algorithm}
+
+
 
 The design choice to implement all four as free functions rather than methods on a stateful class is intentional: it makes each feature independently testable and eliminates any risk of accumulated side-effects corrupting the output of a subsequent window.
 
