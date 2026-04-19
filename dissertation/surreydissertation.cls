@@ -1,6 +1,3 @@
-% Class style (c) 2010: Johann A. Briffa <j.briffa@ieee.org>
-% $Id: surreydissertation.cls 4436 2013-02-19 08:44:00Z jabriffa $
-
 \NeedsTeXFormat{LaTeX2e}
 \ProvidesClass{surreydissertation}[2010/09/27]
 
@@ -12,7 +9,6 @@
 
 \RequirePackage[T1]{fontenc}
 \RequirePackage[utf8]{inputenc}
-
 \RequirePackage[left=1.0in,right=1.0in,top=1.0in,bottom=1.0in,
    head=0.5in,foot=0.5in]{geometry}
 \RequirePackage{fancyhdr}
@@ -23,13 +19,23 @@
 \RequirePackage[centertags,reqno]{amsmath}
 \RequirePackage{pifont}
 \RequirePackage{titlesec}
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{float}
+\RequirePackage{longtable}
+\RequirePackage{algorithm}
+\RequirePackage{algpseudocode}
+\RequirePackage{dirtree}
+\RequirePackage{amsmath}
+\RequirePackage{amssymb}
+\RequirePackage{mathtools}
 \titleformat{\chapter}[hang]{\normalfont\huge\bfseries}{\chaptertitlename\ \thechapter\ -\ }{0pt}{\huge}
 \titlespacing*{\chapter}{0pt}{-20pt}{20pt}
 
 % Fix for harvard package use with MikTeX and LyX
 \renewcommand{\harvardurl}{URL: \url}
-\newcommand{\checkmark}{\ding{51}}
-\newcommand{\cross}{\ding{55}}
+\newcommand{\cmark}{\ding{51}}
+\newcommand{\xmark}{\ding{55}}
 
 % Layout settings
 

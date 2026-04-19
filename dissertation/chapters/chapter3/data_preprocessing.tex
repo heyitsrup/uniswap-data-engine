@@ -2,8 +2,25 @@
 
 Raw event data requires substantial transformation before serving as meaningful input to any downstream application. Events are returned in contract-native units with token-specific decimal encodings and heterogenous field schemas, with no guaranteed temporal aggregation across fixed block intervals. A dedicated preprocessing pipeline is necessary to ensure that the RL environment operates exclusively on validated, semantically consistent inputs.
 
-The pipeline is implemented in C++ rather than a higher-level language, motivated by the computational demands of maintaining running pool state across hundreds of thousands of sequential records, where memory layout and computational efficiency are material concerns. A dataset combining all event types is exported in CSV format, preserving a clean boundary between the data engineering and Python-based modelling components.
+The pipeline is implemented in C++ rather than a higher-level language, motivated by the computational demands of maintaining running pool state across hundreds of thousands of sequential records, where memory layout and computational efficiency are material concerns \cite{zhang_2024}. A dataset combining all event types is exported in CSV format, preserving a clean boundary between the data engineering and Python-based modelling components.
 
-[TODO: Include a data schema table here, summarising the final dataset structure and key features.]
+\begin{table}[ht]
+    \centering
+    \small
+    \begin{tabular}{p{2cm}p{6cm}p{7cm}}
+        \toprule
+        \textbf{Category} & \textbf{Fields} & \textbf{Description} \\
+        \midrule
+        Metadata & \texttt{pool\_id, window\_start, window\_end} & Identifiers and time range for the aggregated window. \\
+        Price & \texttt{twap, open\_price, high\_price, low\_price, close\_price, current\_tick} & Standard OHLC and Time-Weighted Average Price metrics. \\
+        Volume & \texttt{total\_volume\_token0/1, buy\_volume\_token0/1, num\_swaps} & Trading activity and directionality for both assets. \\
+        Liquidity & \texttt{net\_liquidity\_token0/1, num\_mints, num\_burns, liquidity\_utilisation} & Capital flow and efficiency of the pool depth. \\
+        Analysis & \texttt{rolling\_volatility, log\_return, price\_range, impermanent\_loss} & Calculated risk and performance indicators. \\
+        \bottomrule
+    \end{tabular}
+\caption{Data Schema for USDC/ETH Aggregated Pool Dataset}
+\label{tab:data_schema}
+\end{table}
+\normalsize
 
 \input{chapters/chapter3/feature_engineering.tex}
