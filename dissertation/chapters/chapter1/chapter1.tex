@@ -1,25 +1,6 @@
-% $Id: chapter1.tex 1790 2010-09-28 16:46:40Z jabriffa $
-
 \chapter{Introduction}
 
-Decentralised finance (DeFi) has created a new class of financial markets in which trading of digital assets happens directly between users via smart contracts, with no banks or brokers involved. At the heart of DeFi is the Automated Market Maker (AMM): instead of matching buyers with sellers, an AMM holds two tokens in a shared "liquidty pool" and adjusts prices automatically based on a mathematical formula. Anyone can deposit capital into these pools as a liquidity provider (LP) and earn a share of the trading fees generated.
-
-\begin{figure}[H]
-    \centering
-    \includegraphics[width=0.8\linewidth]{figures/AMM Diagram.png}
-    \caption{How AMMs work}
-    \label{fig:amm-diagram}
-\end{figure}
-
-Uniswap V3 \cite{adams_2021} extended this model with concentrated liquidity: rather than spreading capital uniformly across all possible prices, LPs can focus their capital within a chosen price range \ref{fig:concentrated_liquidity}, earning more fees when the market trades within that range but nothing when it moves outside it. This creates a non-trivial optimisation problem — \textbf{where, when and how much} capital should an LP deploy to maximise fee income while minimising exposure to price-driven losses (known as impermanent loss)?
-
-Solving this problem requires good data. Blockchains record every trade and liquidity event as a log entry, but these logs are noisy, irregularly timed, and unsuitable for decision-making in their raw form. Before any agent can learn a liquidity allocation strategy, the raw event stream must be transformed into clean, time-aligned features — quantities like price volatility, trade imbalance, and how efficiently a pool's liquidity is being used. This transformation is harder than it sounds: pool state must be reconstructed event-by-event in strict chronological order; a single missed or misordered event corrupts all downstream metrics, and the sheer volume of on-chain data demands efficient processing at scale.
-
-This project addresses that data engineering problem directly. A high-performance data processing engine was built in C++ to ingest historical swap and liquidity data from Uniswap V3, reconstruct pool state at minimum resolution, compute analytical features, and export a time-indexed dataset ready for downstream application use. To validate that the output is meaningful, a Proximal Policy Optimisation (PPO) reinforcement learning agent was then trained in a purpose-built simulation environment to allocate liquidity within the pool using these features as input.
-
-Prior work on AMM liquidity optimisation, reviewed in Chapter 2, largely relies on simulated data or uses only price as the state signal. The closest comparable study \cite{xu_2025} omits liquidity utilisation and trade flow imbalance entirely from its feature set. No existing work, to the authors' knowledge, processes the raw on-chain event log (the complete information available at every block) into a time-aligned feature dataset at the scale attempted here. That is the primary contribution of this project.
-
-The PPO agent trained on this output converged to a stable policy within 15,000 timesteps, achieving a final value function explained variance of 0.934 and generating a net PnL of \$+6.34 on \$10,000 of initial capital over a 100-step evaluation episode. This definitively confirms that the engineered features encode actionable structure for policy learning, and that the data engine successfully transformed raw on-chain events into a form suitable for decision-making. The project also uncovered an interesting emergent strategy in which the agent appears to accept short-term impermanent loss in anticipation of fee recovery during high-volume periods, a finding that warrants further investigation.
+\input{chapters/chapter1/introduction.tex}
 
 \input{chapters/chapter1/project_goals}
 
