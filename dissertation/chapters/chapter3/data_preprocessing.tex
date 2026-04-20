@@ -11,11 +11,11 @@ The pipeline is implemented in C++ rather than a higher-level language, motivate
         \toprule
         \textbf{Category} & \textbf{Fields} & \textbf{Description} \\
         \midrule
-        Metadata & \texttt{pool\_id, window\_start, window\_end} & Identifiers and time range for the aggregated window. \\
-        Price & \texttt{twap, open\_price, high\_price, low\_price, close\_price, current\_tick} & Standard OHLC and Time-Weighted Average Price metrics. \\
-        Volume & \texttt{total\_volume\_token0/1, buy\_volume\_token0/1, num\_swaps} & Trading activity and directionality for both assets. \\
-        Liquidity & \texttt{net\_liquidity\_token0/1, num\_mints, num\_burns, liquidity\_utilisation} & Capital flow and efficiency of the pool depth. \\
-        Analysis & \texttt{rolling\_volatility, log\_return, price\_range, impermanent\_loss} & Calculated risk and performance indicators. \\
+        Metadata & \texttt{pool\_id, window\_start, window\_end} & Identifiers and time range for the aggregated window. \newline \\
+        Price & \texttt{twap, open\_price, high\_price, low\_price, close\_price, current\_tick} & Standard OHLC and Time-Weighted Average Price metrics. \newline \\
+        Volume & \texttt{total\_volume\_token0/1, buy\_volume\_token0/1, num\_swaps} \newline & Trading activity and directionality for both assets. \newline \\
+        Liquidity & \texttt{net\_liquidity\_token0/1, num\_mints, num\_burns, liquidity\_utilisation} \newline & Capital flow and efficiency of the pool depth. \newline \\
+        Analysis & \texttt{rolling\_volatility, log\_return, price\_range, impermanent\_loss} & Calculated risk and performance indicators. \newline \\
         \bottomrule
     \end{tabular}
 \caption{Data Schema for USDC/ETH Aggregated Pool Dataset}
