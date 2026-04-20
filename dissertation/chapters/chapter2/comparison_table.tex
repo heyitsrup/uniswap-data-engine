@@ -1,51 +1,37 @@
-\setlength{\tabcolsep}{3pt}
-\renewcommand{\arraystretch}{1.0}
-\scriptsize
-\sloppy
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{p{3.2cm}p{3.2cm}p{3.0cm}p{3.0cm}p{2.5cm}}
+        \toprule
+        \textbf{Work} &
+        \textbf{Real raw on-chain event data} &
+        \textbf{Tick-level reconstruction} &
+        \textbf{LP optimisation} &
+        \textbf{RL validation} \\
+        \midrule
 
-\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm}
-                  >{\centering\arraybackslash}p{3.2cm}
-                  >{\centering\arraybackslash}p{3.0cm}
-                  >{\centering\arraybackslash}p{3.0cm}
-                  >{\centering\arraybackslash}p{2.5cm}}
+        \textit{Risks and returns of uniswap v3 liquidity
+        providers} \cite{heimbach_2022} \newline
+        & \xmark & \xmark & \cmark & \xmark \\
 
+        \textit{Demystifying just-in-time (JIT)
+        liquidity attacks on uniswap v3} \cite{xiong_2023} \newline
+        & \cmark & \cmark & \xmark & \xmark \\
+
+        \textit{Improving defi accessibility through efficient liquidity provisioning with deep
+        reinforcement learning} \cite{xu_2025} \newline
+        & \xmark & \xmark & \cmark & \cmark \\
+
+        \textit{Predictive crypto-asset automated market maker architecture for decentralized finance
+        using deep reinforcement learning} \cite{lim_2024} \newline
+        & \xmark & \xmark & \cmark & \cmark \\
+
+        \textit{Adaptive liquidity provision in uniswap v3 with deep
+        reinforcement learning} \cite{zhang_2023} \newline
+        & \xmark & \xmark & \cmark & \cmark \\
+        \bottomrule
+    \end{tabular}
 \caption{Checklist comparison of related works axmark attributes relevant to this project.}
-\label{tab:related_works_checklist} \\
-
-\toprule
-\textbf{Work} &
-\textbf{Real raw on-chain event data} &
-\textbf{Tick-level reconstruction} &
-\textbf{LP optimisation} &
-\textbf{RL validation} \\
-\midrule
-\endfirsthead
-
-\midrule
-\multicolumn{5}{r}{\small\textit{Continued on next page}} \\
-\endfoot
-
-\bottomrule
-\endlastfoot
-
-\textit{Risks and returns of uniswap v3 liquidity
-providers} \newline \cite{heimbach_2022} 
-& \xmark & \xmark & \cmark & \xmark \\
-
-\textit{Demystifying just-in-time (JIT)
-liquidity attacks on uniswap v3} \newline \cite{xiong_2023}
-& \cmark & \cmark & \xmark & \xmark \\
-
-\textit{Improving defi accessibility through efficient liquidity provisioning with deep
-reinforcement learning} \newline \cite{xu_2025}
-& \xmark & \xmark & \cmark & \cmark \\
-
-\textit{Predictive crypto-asset automated market maker architecture for decentralized finance
-using deep reinforcement learning} \newline \cite{lim_2024}
-& \xmark & \xmark & \cmark & \cmark \\
-
-\textit{Adaptive liquidity provision in uniswap v3 with deep
-reinforcement learning} \newline \cite{zhang_2023}
-& \xmark & \xmark & \cmark & \cmark \\
-\end{longtable}
+\label{tab:related_works_checklist}
+\end{table}
 \normalsize

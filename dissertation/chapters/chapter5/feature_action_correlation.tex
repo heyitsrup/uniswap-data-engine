@@ -6,28 +6,28 @@ The chart displays the Pearson correlation between each state feature and the ch
 \subsection{Feature-by-Feature Analysis}
 
 \begin{table}[H]
-\centering
-\small
+    \centering
+    \small
+    \begin{tabular}{p{4cm} p{3cm} p{7cm}}
+        \toprule
+            \textbf{Feature} & \textbf{Direction} & \textbf{Interpretation} \\
+        \midrule
+            \texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & More idle capital pushes toward removal, signalling readiness to redeploy. \\
+            \texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps favour removal; consistent with end-of-episode position unwinding. \\
+            \texttt{duration\_norm} & Moderate positive ($\approx +0.30$) & Longer time in position pushes toward removal; manages position age. \\
+            \texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & High pool utilisation encourages removal. \\
+            \texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High existing deployment discourages further additions. \\
+            \texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher portfolio value correlates with add actions. \\
+            \texttt{unrealized\_pnl\_norm}, \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Positive PnL, larger position size, and deeper pool liquidity all reinforce staying in or adding to position. \\
+            \texttt{impermanent\_loss\_abs} & Negative ($\approx -0.28$) & Higher IL encourages adding rather than removing. \\
+            \texttt{rolling\_volatility}, \texttt{volatility\_5}, \texttt{volatility\_20} & Negative ($\approx -0.38$) & Higher volatility correlates with add actions; consistent with volatility driving fee-generating volume. \\
+            \texttt{volume\_ma\_5}, \texttt{volume\_ma\_20}, \texttt{volume} & Strongly negative ($\approx -0.60$ to $-0.22$) & High volume is the strongest add-trigger; volume directly signals fee generation opportunity. \\
+            \texttt{price\_change\_1/5/20} & Negative ($\approx -0.22$ to $-0.28$) & Recent price appreciation associates with add actions. \\
+            \texttt{price} & Strongly negative ($\approx -0.62$) & Higher absolute price correlates with add-type actions. \\
+            \texttt{reserve\_ratio} & Near-zero & Minimal influence on action selection. \\
+        \bottomrule
+    \end{tabular}
 \caption{Summary of Feature--Action Correlations}
-\begin{tabular}{p{4cm} p{3cm} p{7cm}}
-\toprule
-\textbf{Feature} & \textbf{Direction} & \textbf{Interpretation} \\
-\midrule
-\texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & More idle capital pushes toward removal, signalling readiness to redeploy. \\
-\texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps favour removal; consistent with end-of-episode position unwinding. \\
-\texttt{duration\_norm} & Moderate positive ($\approx +0.30$) & Longer time in position pushes toward removal; manages position age. \\
-\texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & High pool utilisation encourages removal. \\
-\texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High existing deployment discourages further additions. \\
-\texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher portfolio value correlates with add actions. \\
-\texttt{unrealized\_pnl\_norm}, \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Positive PnL, larger position size, and deeper pool liquidity all reinforce staying in or adding to position. \\
-\texttt{impermanent\_loss\_abs} & Negative ($\approx -0.28$) & Higher IL encourages adding rather than removing. \\
-\texttt{rolling\_volatility}, \texttt{volatility\_5}, \texttt{volatility\_20} & Negative ($\approx -0.38$) & Higher volatility correlates with add actions; consistent with volatility driving fee-generating volume. \\
-\texttt{volume\_ma\_5}, \texttt{volume\_ma\_20}, \texttt{volume} & Strongly negative ($\approx -0.60$ to $-0.22$) & High volume is the strongest add-trigger; volume directly signals fee generation opportunity. \\
-\texttt{price\_change\_1/5/20} & Negative ($\approx -0.22$ to $-0.28$) & Recent price appreciation associates with add actions. \\
-\texttt{price} & Strongly negative ($\approx -0.62$) & Higher absolute price correlates with add-type actions. \\
-\texttt{reserve\_ratio} & Near-zero & Minimal influence on action selection. \\
-\bottomrule
-\end{tabular}
 \end{table}
 \normalsize
 

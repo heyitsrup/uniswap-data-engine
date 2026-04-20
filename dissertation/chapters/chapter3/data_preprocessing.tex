@@ -4,7 +4,7 @@ Raw event data requires substantial transformation before serving as meaningful 
 
 The pipeline is implemented in C++ rather than a higher-level language, motivated by the computational demands of maintaining running pool state across hundreds of thousands of sequential records, where memory layout and computational efficiency are material concerns \cite{zhang_2024}. A dataset combining all event types is exported in CSV format, preserving a clean boundary between the data engineering and Python-based modelling components.
 
-\begin{table}[ht]
+\begin{table}[H]
     \centering
     \small
     \begin{tabular}{p{2cm}p{6cm}p{7cm}}
