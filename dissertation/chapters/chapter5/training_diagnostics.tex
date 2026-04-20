@@ -1,6 +1,9 @@
 \section{Training Diagnostics}
-\includegraphics*[width=\linewidth]{figures/Training Diagnostics.png}
-
+\begin{figure}[H]
+    \centering
+    \includegraphics*[width=\linewidth]{figures/Training Diagnostics.png}
+    \caption{Training Diagnostics for PPO agent across 100,000 steps}
+\end{figure}
 \subsection{Episode Reward}
 
 The cumulative episode reward is plotted as a raw noisy signal (light blue) and a 10-episode moving average (MA-10, dark blue). The MA-10 curve rises sharply from near 0 to approximately 0.0017 within the first 10,000 timesteps, indicating rapid early learning, after which the reward oscillates between roughly $0.0010$ and $0.0020$ without a clear upward trend. The agent appears to have reached a reward plateau within the first $\sim$15,000 timesteps, suggesting convergence to a policy optimum; the subsequent high variance is consistent with environment stochasticity across randomly sampled episode start points rather than ongoing learning instability.
