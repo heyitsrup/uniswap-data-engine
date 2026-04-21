@@ -4,7 +4,16 @@
 %     \item How pool reserves determine spot price
 % \end{itemize}
 
-The Automated Market Maker (AMM) protocol design enables trading without an order book. Instead, a trader will interact directly with a \textit{liquidity pool}: a smart contract holding reserves of two or more tokens and determines the price algorithmically via a predetermined downward-sloping, convex relationship \cite{lehar_2025} referred to as a bonding curve. Uniswap V2 can more precisely be described through the concept of a \textbf{Constant Function Market Maker (CFMM)} as defined by Angeris \& Chitra \cite{angeris_2020}, governed by the constant product formula: $$x \cdot y = k$$ where $x$ and $y$ represent the reserves of two tokens and $k$ is a constant that must be preserved after every swap \cite{adams_2020}. The spot price of token $y$ in terms of token $x$ follows directly from the reserve ratio: $$P = \frac{y}{x}$$
+The Automated Market Maker (AMM) protocol design enables trading without an order book. Instead, a trader will interact directly with a \textit{liquidity pool}: a smart contract holding reserves of two or more tokens and determines the price algorithmically via a predetermined downward-sloping, convex relationship \cite{lehar_2025} referred to as a bonding curve. Uniswap V2 can more precisely be described through the concept of a \textbf{Constant Function Market Maker (CFMM)} as defined by Angeris \& Chitra \cite{angeris_2020}, governed by the constant product formula: 
+\begin{equation}
+    x \cdot y = k
+    \label{eq:constant_product_formula}
+\end{equation}
+where $x$ and $y$ represent the reserves of two tokens and $k$ is a constant that must be preserved after every swap \cite{adams_2020}. The spot price of token $y$ in terms of token $x$ follows directly from the reserve ratio: 
+\begin{equation}
+    P = \frac{y}{x}
+    \label{eq:spot_price}
+\end{equation}
 
 As trading activity shifts reserves, price adjusts automatically. A full formal derivation of the CFMM trading function and spot price as the gradient of the trading function is provided in Appendix \ref{appendix:cfmm} and \ref{appendix:spot_price} respectively.
 
@@ -38,7 +47,12 @@ The Uniswap V3 white paper demonstrates capital efficiency improvements of up to
 %     \item Fee tiers across pools and their implications for LP strategy
 % \end{itemize}
 
-When a swap (the instant, direct exchange of one cryptocurrency for another via a DEX) occurs in a Uniswap V3 pool, a percentage fee is charged on the input token and distributed proportionally to LPs whose position range $\{P_a,P_b\}$ contains the current price at the time of the swap. Uniswap V3 offers three fee tiers - 0.05\%, 0.30\%, and 1.00\% - intended for stable pairs, standard pairs, and exotic pairs respectively \cite{adams_2021}. The fee earned by an LP on a given swap is: $$f = V \cdot \phi \cdot \frac{l_i}{L}$$ where $V$ is the swap volume, $\phi$ is the pool fee tier, $l_i$ is the LP's active liquidity, and $L$ is the total active liquidity in the pool at that moment.
+When a swap (the instant, direct exchange of one cryptocurrency for another via a DEX) occurs in a Uniswap V3 pool, a percentage fee is charged on the input token and distributed proportionally to LPs whose position range $\{P_a,P_b\}$ contains the current price at the time of the swap. Uniswap V3 offers three fee tiers - 0.05\%, 0.30\%, and 1.00\% - intended for stable pairs, standard pairs, and exotic pairs respectively \cite{adams_2021}. The fee earned by an LP on a given swap is: 
+\begin{equation}
+    f = V \cdot \phi \cdot \frac{l_i}{L}
+    \label{eq:earned_fee}
+\end{equation}
+ where $V$ is the swap volume, $\phi$ is the pool fee tier, $l_i$ is the LP's active liquidity, and $L$ is the total active liquidity in the pool at that moment.
 
 For example, a swap of \$10,000 through a 0.30\% pool where an LP holds 20\% of the active liquidity yields $\$10,000 \times 0.003 \times 0.20 = \$6.00$ in fees. A full derivation of in-range liquidity share and fee accumulation across ticks is provided in Appendix~\ref{appendix:fees}.
 
@@ -53,7 +67,11 @@ The implication for LPs is that fee income is not guaranteed — it is contingen
 Impermanent loss (IL) arises when the price ratio of pooled assets diverges from their ratio at the time of deposit. Because the AMM rebalances reserves automatically to satisfy the constant product invariant, an LP's holdings shift toward the depreciating asset as price moves, leaving them worse off than had they simply held the original tokens outside the pool \cite{aigner_2021}.
 
 For a price ratio $r = P_t/P_0$, where $P_0$ is the price at deposit and $P_t$ is the current price, the impermanent loss is: 
-$$IL(r) = \frac{2 \sqrt{r}}{1+r} - 1$$ 
+\begin{equation}
+    IL(r) = \frac{2 \sqrt{r}}{1+r} - 1
+    \label{eq:il}
+\end{equation}
+
 This function is symmetric in log-price space and always non-positive: IL is zero when $r = 1$ and grows in magnitude as price diverges in either direction. A price doubling $(r = 2)$ results in approximately 5.7\% IL, while a 4x move results in approximately 20\% IL \cite{pintail_2019}. A full derivation from first principles is provided in Appendix~\ref{appendix:il}.
 
 The relationship between fee income and impermanent loss defines the core trade-off for any LP strategy: fees accumulate continuously while the position remains in range, but IL can silently erode and potentially outweigh those fees during volatile periods.

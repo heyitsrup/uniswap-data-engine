@@ -5,16 +5,14 @@ The \texttt{AMMEnvironment} class implements the Gymnasium interface, wrapping t
 \subsection{Data Loading and Derived Features}
 
 On initialisation, \texttt{\_load\_data()} reads the engine CSV, sorts rows by \texttt{window\_start} to guarantee temporal ordering, and delegates to \texttt{\_calculate\_derived\_features()}. This pass inverts the raw price ratio to recover a human-readable ETH/USD price, and constructs rolling market features alongside the C++ engineered features: percentage price changes over 1, 5, and 20 windows; 5- and 20-window volume moving averages; and short- and medium-term realised volatility. The four C++ features are sanitised before the dataset is forward- and backward-filled to remove residual nulls from rolling window computations.
-\begin{itemize}
-    \item \texttt{rolling\_volatility} clipped to non-negative values
-    \item \texttt{trade\_flow\_imbalance} clamped to $\{-1,\,\}$
-    \item \texttt{liquidity\_utilisation} to $\{0,\,1\}$
-    \item \texttt{impermanent\_loss} converted to its absolute value
-\end{itemize}
 
 \subsection{State Space}
 
-The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features --- pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility --- each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. The second group is the four C++ engineered features from Table \ref{tab:engineered_features}, included without z-scoring but scaled by $\times100$ where necessary to match the order of magnitude of the normalised market features. The third group contains four agent position features: normalised liquidity deployed, position size as a fraction of initial capital, time in position normalised by episode length, and unrealised PnL normalised by initial capital. Four global features are appended: available capital ratio, total portfolio value ratio, episode progress, and capital utilisation fraction.
+The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features --- pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility --- each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. 
+
+The second group is the four C++ engineered features from Table \ref{tab:engineered_features}, included without z-scoring but scaled by $\times100$ where necessary to match the order of magnitude of the normalised market features. 
+
+The third group contains four agent position features: normalised liquidity deployed, position size as a fraction of initial capital, time in position normalised by episode length, and unrealised PnL normalised by initial capital. Four global features are appended: available capital ratio, total portfolio value ratio, episode progress, and capital utilisation fraction. See Appendix \ref{appendix:state} for full details.
 
 \subsection{Action Space}
 
@@ -26,4 +24,4 @@ Each episode spans 100 consecutive hourly windows, corresponding to approximatel
 
 \subsection{Gymnasium Compliance Verification}
 
-A dedicated \texttt{compliance\_checks()} function verifies that \texttt{AMMEnvironment} satisfies the full Gymnasium API contract before training begins, confirming correct return types and shapes from \texttt{reset()} and \texttt{step()}, finite initial observations, presence of all expected \texttt{info} dictionary keys, and that all seven action indices fall within the declared action space. Any failure raises a descriptive error rather than producing a silent type mismatch that could corrupt the SB3 training loop.
+A dedicated \texttt{compliance\_checks()} function verifies that \texttt{AMMEnvironment} satisfies the full Gymnasium API contract before training begins, confirming correct return types and shapes from \texttt{reset()} and \texttt{step()} \ref{appendix:env_step}, finite initial observations, presence of all expected \texttt{info} dictionary keys, and that all seven action indices fall within the declared action space. Any failure raises a descriptive error rather than producing a silent type mismatch that could corrupt the SB3 training loop.

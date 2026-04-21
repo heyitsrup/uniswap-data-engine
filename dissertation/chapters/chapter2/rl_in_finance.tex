@@ -26,25 +26,31 @@ directly parameterise the policy.
 \subsection{Proximal Policy Optimisation}
 \label{sec:ppo}
 
-Proximal Policy Optimisation (PPO) \cite{schulman_2017} is a policy gradient algorithm that strikes
+Proximal Policy Optimisation (PPO) is a policy gradient algorithm that strikes
 a balance between sample efficiency, ease of implementation, and stable training. The algorithm
 collects trajectories by executing the current policy in the environment, computes advantage
 estimates, and then updates the policy parameters to maximise the expected return.
 
-The key innovation is the \textbf{clipped probability ratio}. Define:
+The key innovation is the \textbf{clipped probability ratio}. Without a constraint, maximising
+the standard policy gradient surrogate would allow arbitrarily large policy updates, which can
+cause catastrophic policy collapse that is difficult to recover from \cite{schulman_2017}. PPO
+addresses this by defining the importance weight between the current and old policy:
 \begin{equation}
     \rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_\text{old}}(a_t \mid s_t)}
+    \label{eq:ppo_ratio}
 \end{equation}
-as the importance weight between the current and old policy. The unclipped surrogate
-$\mathbb{E}_t[\rho_t(\theta)\hat{A}_t]$ allows off-policy reuse of collected data but is unbounded.
-PPO clips it:
+and clipping it within a trust region:
 \begin{equation}
-    \boxed{L^{\text{CLIP}}(\theta) = \mathbb{E}_t\left[\min\!\left(\rho_t(\theta)\,\hat{A}_t,\;\;
-    \text{clip}\!\left(\rho_t(\theta), 1-\varepsilon, 1+\varepsilon\right)\hat{A}_t\right)\right]}
+    L^{\text{CLIP}}(\theta) = \mathbb{E}_t\left[\min\!\left(\rho_t(\theta)\,\hat{A}_t,\;\;
+    \text{clip}\!\left(\rho_t(\theta), 1-\varepsilon, 1+\varepsilon\right)\hat{A}_t\right)\right]
     \label{eq:ppo_clip}
 \end{equation}
-where $\varepsilon \in (0,1)$ is typically set to $0.2$. This objective penalises updates that would
-change the policy too much in a single step, improving training stability.
+where $\varepsilon$ controls the size of the trust region. Schulman et al.\ \cite{schulman_2017}
+select $\varepsilon = 0.2$ based on ablation experiments across seven continuous control
+environments, in which the clipped objective with this value consistently outperformed both
+unclipped surrogates and KL-penalised alternatives; it has since become the standard default.
+The objective penalises updates that move $\rho_t(\theta)$ outside $[1-\varepsilon, 1+\varepsilon]$,
+preventing any single gradient step from inducing a large, destabilising shift in the policy.
 
 The liquidity allocation problem formulated in this project uses a \textit{discrete action space},
 in which the agent selects from a finite set of predefined allocation decisions at each step.

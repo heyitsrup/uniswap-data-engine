@@ -53,7 +53,7 @@ This expression is always $\leq$ 0, with equality only at $r = 1$. The loss is s
 
 \begin{algorithm}[H]
 \caption{Observation Vector Construction}
-\label{alg:state}
+\label{appendix:state}
 \begin{algorithmic}[1]
 \Require Current data index $\textit{idx}$, normalisation parameters
          $\{\mu_c, \sigma_c\}$, agent position state, episode metadata
@@ -101,7 +101,7 @@ This expression is always $\leq$ 0, with equality only at $r = 1$. The loss is s
 \section{Gymnasium Environment Step}
 \begin{algorithm}[H]
 \caption{AMM Environment Step}
-\label{alg:env_step}
+\label{appendix:env_step}
 \begin{algorithmic}[1]
 \Require Discrete action $a \in \{0,\ldots,6\}$, current environment state
 \Ensure Next observation $o'$, reward $r$, termination flags
