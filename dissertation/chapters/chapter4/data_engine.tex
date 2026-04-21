@@ -38,10 +38,8 @@ Loading is performed by \texttt{data\_loader.cpp}, which parses each file row-by
 \end{algorithmic}
 \end{algorithm}
 
-
-
 \subsection{Stage 2 \textemdash{} Aggregation}
-The aggregation stage is the computational core of the engine. It is orchestrated by \texttt{time\_windowing.cpp}, which partitions the event stream into fixed-duration windows and coordinates three subordinate modules: \texttt{pool\_state}, \texttt{metrics\_calculator}, and \texttt{feature\_engineer}, to produce one fully populated \texttt{PoolMetrics} record per pool per window. The coordinator maintains one instance of PoolState and one \texttt{RollingVolatilityBuffer} per pool for the duration of the aggregation pass; these are the only two stateful objects in the engine, and their lifetime spans all windows to ensure continuity of tick tracking and rolling statistics across boundaries.
+The aggregation stage is the computational core of the engine. It is orchestrated by \texttt{time\_windowing.cpp}, which partitions the event stream into fixed-duration windows and coordinates three subordinate modules: \texttt{pool\_state}, \texttt{metrics\_calculator}, and \texttt{feature\_engineer}, to produce one fully populated \newline\texttt{PoolMetrics} record per window. The coordinator maintains one instance of PoolState and one \newline \texttt{RollingVolatilityBuffer} for the duration of the aggregation pass; these are the only two stateful objects in the engine, and their lifetime spans all windows to ensure continuity of tick tracking and rolling statistics across boundaries.
 
 \begin{algorithm}[H]
 \caption{Time-Window Aggregation Pass}
@@ -49,7 +47,7 @@ The aggregation stage is the computational core of the engine. It is orchestrate
 \begin{algorithmic}[1]
 \Require Swap events $\mathcal{S}$, liquidity events $\mathcal{L}$,
          window duration $\Delta T$, volatility lookback $N$
-\Ensure Per-pool, per-window feature dataset $\mathcal{D}$
+\Ensure Per-window feature dataset $\mathcal{D}$
 
 \ForAll{pools $\rho$ in $\mathcal{S} \cup \mathcal{L}$}
     \State Filter and sort $\mathcal{S}_\rho$, $\mathcal{L}_\rho$ by timestamp
@@ -94,9 +92,11 @@ The aggregation stage is the computational core of the engine. It is orchestrate
 
 
 
-Pool state reconstruction is handled by \texttt{pool\_state.cpp}. A \texttt{PoolState} object tracks the active price tick and the set of open liquidity positions across the entire event history of a pool. Tick derivation from swap events uses the formula $\text{tick} = \lfloor \log(|{\Delta y}| / |{\Delta x}|) / \log(1.0001) \rfloor$, applied to the token flow ratio of each swap, since the sqrtPriceX96 field present in the raw Uniswap V3 contract logs is not surfaced by the Codex API. 
+Pool state reconstruction is handled by \texttt{pool\_state.cpp}. A \texttt{PoolState} object tracks the active price tick and the set of open liquidity positions across the entire event history of a pool. Tick derivation from swap events uses the approximate formula $\hat{\text{tick}} = \lfloor \log(|{\Delta y}| / |{\Delta x}|) / \log(1.0001) \rfloor$, applied to the token flow ratio of each swap, since the \texttt{sqrtPriceX96} field present in the raw Uniswap V3 contract logs is not surfaced by the Codex API. 
 
-Liquidity positions are maintained in a \texttt{std::map} keyed by the triple \texttt{(maker, tick\_lower, tick\_upper)}, mirroring the contract-level identifier used by Uniswap V3. Mint events add to or create a position under this key; burn events decrement the corresponding entry and remove it when the net amount reaches zero. 
+This is an approximation: it recovers the \textit{effective average price of the swap} rather than the true post-swap tick. The estimate is tight for single-tick swaps (the dominant case by count in high-liquidity pools, where concentrated liquidity confines most trades to a narrow price range)because the execution price then coincides closely with the active tick's boundary price. For large swaps that traverse multiple ticks, however, the token flow ratio reflects a liquidity-weighted average across all crossed ticks, and the reconstructed tick will systematically underestimate the true post-swap tick; the magnitude of this error grows with the breadth of the price impact.
+
+Liquidity positions are maintained in a \texttt{std::map} keyed by the triple \texttt{(maker, tick\_lower, \newline tick\_upper)}, mirroring the contract-level identifier used by Uniswap V3. Mint events add to or create a position under this key; burn events decrement the corresponding entry and remove it when the net amount reaches zero. 
 
 \begin{algorithm}[H]
 \caption{Pool State Reconstruction via Event Replay}
@@ -198,13 +198,9 @@ Per-window price and volume statistics are computed by \texttt{metrics\_calculat
 
 Directional volume is computed by splitting swap flows on the sign of \texttt{amount0}: positive values indicate \texttt{token0} entering the pool (buy pressure) and negative values indicate \texttt{token0} leaving (sell pressure), following Uniswap V3's signed token flow convention. The \texttt{RollingVolatilityBuffer} holds a fixed-length deque of per-window log returns; each window pushes the current log return and the deque evicts the oldest entry once capacity is reached, so \texttt{volatility()} at any point returns the standard deviation over the trailing $N$ windows as configured at runtime.
 
-The four engineered features described in Table \ref{tab:engineered_features} are computed by \texttt{feature\_engineer.cpp} as stateless free functions, each accepting only the outputs of the modules above as arguments:
-\begin{itemize}
-    \item Rolling volatility is a direct read from the \texttt{RollingVolatilityBuffer}. 
-    \item Trade flow imbalance is computed as (\text{buy} - \text{sell}) / \text{total}, normalised to $[-1, +1]$ and clamped at the boundary to guard against floating-point rounding artefacts in zero-volume windows. 
-    \item Liquidity utilisation is the fraction of mint-type LiquidityEvent records within the window whose tick range satisfies $\text{tick\_lower} \leq \text{current\_tick} < \text{tick\_upper}$.
-    \item The impermanent loss estimate applies the closed-form expression $\text{IL}(r) = 2\sqrt{r}/(1+r) - 1$ to the window's open-to-close price ratio $r$; guards are applied for degenerate inputs ($r \leq 0$, non-finite values, and zero open price), and the result is clamped to $(-\infty, 0]$ to prevent floating-point arithmetic from producing spurious small positive values. 
-\end{itemize}
+The four engineered features are computed as described in Table \ref{tab:engineered_features} by \texttt{feature\_engineer.cpp} as stateless free functions, each accepting only the outputs of the modules above as arguments.
+
+Implementing as free functions rather than methods on a stateful class makes each feature independently testable and eliminates any risk of accumulated side-effects corrupting the output of a subsequent window.
 
 \begin{algorithm}[H]
 \caption{Engineered Feature Computation}
@@ -255,10 +251,6 @@ The four engineered features described in Table \ref{tab:engineered_features} ar
 \State \Return $(\sigma,\; \textit{TFI},\; \textit{LU},\; \textit{IL})$
 \end{algorithmic}
 \end{algorithm}
-
-
-
-The design choice to implement all four as free functions rather than methods on a stateful class is intentional: it makes each feature independently testable and eliminates any risk of accumulated side-effects corrupting the output of a subsequent window.
 
 \subsection{Stage 3 \textemdash{} Export}
 The export stage serialises the aggregated results to disk via \texttt{dataset\_writer.cpp}, which produces two output files. The primary output is a per-window CSV in which each row corresponds to one \texttt{PoolMetrics} record: it contains the window identity fields \texttt{(pool\_id, window\_start, window\_end)}, all intermediate price and volume metrics, the pool state snapshot fields, and the four engineered features that form the RL state representation. A secondary summary CSV is written per pool, aggregating cross-window statistics to support dataset-level quality checks. The clean separation of the export stage from the aggregation pass ensures that the in-memory \texttt{PoolMetrics} representation remains the single source of truth, and that the output format can be modified without touching any computation logic. The CSV boundary also serves as the explicit interface between the C++ data engine and the Python-based RL environment described in § \ref{sec:training_env}, ensuring the two components are independently testable.

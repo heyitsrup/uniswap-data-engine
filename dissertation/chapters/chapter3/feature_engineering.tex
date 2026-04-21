@@ -9,24 +9,24 @@ Four categories of features are constructed per pool per time window.
     \small
     \begin{tabular}{p{4cm} p{5cm} p{6cm}}
         \toprule
-        \textbf{Feature} & \textbf{Computation} & \textbf{Theoretical Motivation} \\
+        \textbf{Feature} & \textbf{How is the feature computed?} & \textbf{Why was this feature selected?} \\
         \midrule
         
         Volatility &
-        Realised volatility and rolling standard deviation of log returns over a configurable trailing window &
-        Impermanent loss is a convex function of price divergence; volatility serves as the primary risk signal for anticipating loss exposure. \\
+        Standard deviation of log returns over a configurable trailing window of per-window observations &
+        Volatility is the primary risk signal for impermanent loss exposure, which is a convex function of price divergence. \\
         
         Trade Flow Imbalance &
-        Directional asymmetry of swap volume within each window, normalised by total volume &
-        Persistent one-sided pressure indicates potential price movement toward liquidity range boundaries, reducing fee accrual opportunities. \\
+        $(V_{\text{buy}} - V_{\text{sell}}) / V_{\text{total}}$, normalised to $\{-1, +1\}$ from signed per-window token flows &
+        Directional asymmetry in swap volume signals potential price movement toward range boundaries, reducing fee accrual likelihood. \\
         
         Liquidity Utilisation &
-        Fraction of total pool liquidity actively earning fees at the current price tick &
-        Measures capital efficiency at the pool level and directly influences liquidity provider fee share. \\
+        Fraction of mint events in the current window satisfying $\texttt{tick\_lower} \leq \tau < \texttt{tick\_upper}$, where $\tau$ is the current reconstructed tick &
+        Measures the in-range positioning quality of newly deployed liquidity relative to prevailing market prices. \\
         
         Impermanent Loss Estimate &
-        Closed-form impermanent loss calculation applied retrospectively using the price ratio between the current and window-entry price &
-        Provides a retrospective measure of losses under historical conditions, offering a signal for anticipating future exposure. \\
+        $\mathrm{IL}(r) = 2\sqrt{r}/(1+r) - 1$ applied to the within-window open-to-close price ratio $r$, clamped to $\{-\infty, 0\}$ &
+        Provides a per-window retrospective loss estimate, directly informing the IL component of the reward function. \\
         
         \bottomrule
     \end{tabular}

@@ -1,5 +1,8 @@
 \section{Feature--Action Correlation Analysis} \label{sec:feature_action_correlation}
+\begin{figure}[H]
 \includegraphics*[width=\linewidth]{figures/Feature-Action Correlation.png}
+\caption{Feature-Action Pearson Correlation}
+\end{figure}
 
 The chart displays the Pearson correlation between each state feature and the chosen action index, where positive values indicate the feature pushes the policy toward higher-indexed remove actions and negative values toward lower-indexed add actions.
 
@@ -15,7 +18,7 @@ The chart displays the Pearson correlation between each state feature and the ch
             \texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & More idle capital pushes toward removal, signalling readiness to redeploy. \\
             \texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps favour removal; consistent with end-of-episode position unwinding. \\
             \texttt{duration\_norm} & Moderate positive ($\approx +0.30$) & Longer time in position pushes toward removal; manages position age. \\
-            \texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & High pool utilisation encourages removal. \\
+            \texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & Agent asscoiates recently added in-range positions with removal \\
             \texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High existing deployment discourages further additions. \\
             \texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher portfolio value correlates with add actions. \\
             \texttt{unrealized\_pnl\_norm}, \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Positive PnL, larger position size, and deeper pool liquidity all reinforce staying in or adding to position. \\

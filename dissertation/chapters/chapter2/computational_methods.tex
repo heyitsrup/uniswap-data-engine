@@ -1,0 +1,56 @@
+\section{Computational Methods for AMM Optimisation}
+\label{sec:computational_methods}
+
+Algorithmic approaches to AMM liquidity optimisation span empirical analysis, machine learning
+architectures, and reinforcement learning. Collectively, this body of work has established that
+static liquidity positions produce suboptimal returns under volatile conditions and that adaptive,
+data-driven strategies are necessary for competitive LP performance. However, a recurring gap
+across these studies is the quality and granularity of the underlying data: the majority rely on
+simulated environments or higher-level position snapshots rather than reconstructed tick-level
+pool state, limiting the fidelity of both the features they derive and the policies they learn.
+
+Heimbach et al.\ \cite{heimbach_2022} provide a foundational empirical analysis of liquidity
+provision in Uniswap V3, demonstrating that concentrated liquidity positions can increase fee
+revenue relative to V2-style full-range provision, but that returns are highly sensitive to price
+volatility and the width of the chosen tick range. When price exits the LP's active range, fee
+accrual ceases entirely while impermanent loss continues to accrue, meaning that poorly-timed
+static positions can produce negative net returns even in active pools. However, the analysis is
+cross-sectional and descriptive: it characterises the distribution of outcomes across a snapshot
+of positions rather than modelling the dynamic process by which a rational LP should respond to
+changing market conditions. It also relies on higher-level position data rather than tick-level
+event log reconstruction, limiting the granularity of derivable features.
+
+Lim \cite{lim_2024} proposes an augmented AMM architecture incorporating predictive and dynamic
+liquidity concentration driven by machine learning, with the explicit goal of reducing divergence
+loss. Simulation-based benchmarking against a Uniswap V3 baseline demonstrates improvements in
+capital efficiency and slippage. However, the evaluation is conducted entirely within a simulated
+environment parametrised by assumed price distributions, meaning the model is never exposed to
+the full complexity of real on-chain conditions such as the discrete tick structure of Uniswap V3.
+The absence of empirical validation against reconstructed historical pool state is a significant
+methodological limitation.
+
+Zhang et al.\ \cite{zhang_2023} make a genuine methodological advance by incorporating
+Loss-Versus-Rebalancing (LVR) --- the cost of providing liquidity due to arbitrageurs exploiting
+stale AMM prices \cite{nezlobin_2025} --- into the RL reward function alongside trading fees and
+gas costs, producing a more theoretically grounded PnL definition. The paper engages with
+Uniswap V3's tick structure in deriving fee accrual formulas, however it is unclear whether the
+tick-level liquidity distribution was reconstructed from on-chain event data or inferred from
+price alone. Without per-block liquidity state, fee calculations are approximate and the learned
+policy may not generalise to real pools.
+
+Xu and Brini \cite{xu_2025} present the most directly comparable prior work to this project's
+validation component, framing Uniswap V3 LP rebalancing as an MDP solved with PPO under a
+rolling window training scheme that explicitly handles regime shifts. The reward function
+incorporates fee income and LVR as opportunity cost, making the problem setting realistic for
+retail LPs. However, the agent's state representation relies solely on price dynamics and interval
+parameters, omitting liquidity utilisation --- which signals the positioning quality of recent liquidity additions relative to prevailing market prices --- and trade flow imbalance --- which distinguishes a
+fee-generating position in a deep pool from one in a thin pool. The benchmarks used are also
+limited to passive heuristics, leaving open the question of whether richer on-chain features
+could improve policy quality.
+
+Across all four works, a consistent pattern emerges: no study combines real raw on-chain event
+data, tick-level pool state reconstruction, and RL validation within a single pipeline. Studies
+that perform RL optimisation do so on simulated or price-derived data; studies that process raw
+event logs do so for descriptive rather than policy-learning purposes. This gap directly motivates this project: a data engine that reconstructs tick-level pool state
+from raw event logs and produces a feature dataset whose quality is empirically validated through
+a downstream PPO agent.
