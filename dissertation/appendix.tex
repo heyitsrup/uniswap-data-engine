@@ -143,7 +143,7 @@ This expression is always $\leq$ 0, with equality only at $r = 1$. The loss is s
        \textbf{ or } $\textit{total\_value} < 0.5 \cdot C_0$
 \State $\textit{truncated}  \gets \textit{step} \ge T_\text{max}$
 
-\State $o' \gets$ \Call{GetState}{$\textit{idx}$} \Comment{Algorithm \ref{alg:state}}
+\State $o' \gets$ \Call{GetState}{$\textit{idx}$} \Comment{Algorithm \ref{appendix:state}}
 \State \Return $o', r, \textit{terminated}, \textit{truncated}$
 \end{algorithmic}
 \end{algorithm}
