@@ -1,114 +1,24 @@
 \section{RL Training Environment} \label{sec:training_env}
 
-The \texttt{AMMEnvironment} class implements the Gymnasium interface, wrapping the engine's CSV output in a standardised MDP. The environment is initialised from the primary output of the C++ engine and validated against a required column schema at load time, raising an explicit error if any expected field is absent. This hard dependency enforces the interface contract between the two components: any change to the C++ export schema surfaces immediately as a validation failure rather than a silent numerical error downstream.
+The \texttt{AMMEnvironment} class implements the Gymnasium interface, wrapping the engine's CSV output in a standardised MDP. The environment is initialised from the primary output of the C++ engine and validated against a required column schema at load time, raising an explicit error if any expected fields are absent. This hard dependency enforces the interface contract between the two components: any change to the C++ export schema surfaces immediately as a validation failure rather than a silent numerical error downstream.
 
 \subsection{Data Loading and Derived Features}
 
-On initialisation, \texttt{\_load\_data()} reads the engine CSV, sorts rows by \texttt{window\_start} to guarantee temporal ordering, and delegates to \texttt{\_calculate\_derived\_features()}. This pass inverts the raw price ratio to recover a human-readable ETH/USD price, and constructs rolling market features alongside the C++ engineered features: percentage price changes over 1, 5, and 20 windows; 5- and 20-window volume moving averages; and short- and medium-term realised volatility. The four C++ features are sanitised --- \texttt{rolling\_volatility} clipped to non-negative values, \texttt{trade\_flow\_imbalance} clamped to $[-1,\,1]$, \texttt{liquidity\_utilisation} to $[0,\,1]$, and \texttt{impermanent\_loss} converted to its absolute value --- before the dataset is forward- and backward-filled to remove residual nulls from rolling window computations.
+On initialisation, \texttt{\_load\_data()} reads the engine CSV, sorts rows by \texttt{window\_start} to guarantee temporal ordering, and delegates to \texttt{\_calculate\_derived\_features()}. This pass inverts the raw price ratio to recover a human-readable ETH/USD price, and constructs rolling market features alongside the C++ engineered features: percentage price changes over 1, 5, and 20 windows; 5- and 20-window volume moving averages; and short- and medium-term realised volatility. The four C++ features are sanitised before the dataset is forward- and backward-filled to remove residual nulls from rolling window computations.
+\begin{itemize}
+    \item \texttt{rolling\_volatility} clipped to non-negative values
+    \item \texttt{trade\_flow\_imbalance} clamped to $\{-1,\,\}$
+    \item \texttt{liquidity\_utilisation} to $\{0,\,1\}$
+    \item \texttt{impermanent\_loss} converted to its absolute value
+\end{itemize}
 
 \subsection{State Space}
 
-The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features --- pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility --- each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. The second group is the four C++ engineered features from Table~3.1, included without z-scoring but scaled by $\times100$ where necessary to match the order of magnitude of the normalised market features. The third group contains four agent position features: normalised liquidity deployed, position size as a fraction of initial capital, time in position normalised by episode length, and unrealised PnL normalised by initial capital. Four global features are appended: available capital ratio, total portfolio value ratio, episode progress, and capital utilisation fraction.
-
-\begin{algorithm}[H]
-\caption{Observation Vector Construction}
-\label{alg:state}
-\begin{algorithmic}[1]
-\Require Current data index $\textit{idx}$, normalisation parameters
-         $\{\mu_c, \sigma_c\}$, agent position state, episode metadata
-\Ensure Observation vector $\mathbf{s} \in \mathbb{R}^{24}$
-
-\State $\mathbf{s} \gets []$
-
-\State \textit{// Group 1: 12 normalised market features}
-\ForAll{columns $c$ in \{reserve0, reserve1, reserve\_ratio, price,
-        $\Delta p_1$, $\Delta p_5$, $\Delta p_{20}$, volume,
-        vol\_ma$_5$, vol\_ma$_{20}$, $\sigma_5$, $\sigma_{20}$\}}
-    \State $\mathbf{s}.\text{append}\!\left(\dfrac{\textit{data}[\textit{idx}][c] - \mu_c}{\sigma_c}\right)$
-\EndFor
-
-\State \textit{// Group 2: 4 C++ engineered features (Table 3.1)}
-\State $\mathbf{s}.\text{append}(\sigma_\text{roll} \times 100)$
-    \Comment{Rolling volatility, scaled}
-\State $\mathbf{s}.\text{append}(\textit{TFI})$
-    \Comment{Trade flow imbalance, $\in [-1,1]$}
-\State $\mathbf{s}.\text{append}(\textit{LU})$
-    \Comment{Liquidity utilisation, $\in [0,1]$}
-\State $\mathbf{s}.\text{append}(|\textit{IL}| \times 100)$
-    \Comment{Impermanent loss estimate, scaled}
-
-\State \textit{// Group 3: 4 agent position features}
-\State $\mathbf{s}.\text{append}(\textit{liquidity} / C_0)$
-\State $\mathbf{s}.\text{append}(\textit{liquidity} / C_0)$
-    \Comment{position\_pct}
-\State $\mathbf{s}.\text{append}((\textit{step} - \textit{entry\_step}) / T_\text{max})$
-    \Comment{Normalised time in position}
-\State $\mathbf{s}.\text{append}(\textit{unrealised\_pnl} / C_0)$
-
-\State \textit{// Group 4: 4 global portfolio features}
-\State $\mathbf{s}.\text{append}(\textit{available\_capital} / C_0)$
-\State $\mathbf{s}.\text{append}(\textit{total\_value} / C_0)$
-\State $\mathbf{s}.\text{append}(\textit{step} / T_\text{max})$
-    \Comment{Episode progress}
-\State $\mathbf{s}.\text{append}(1 - \textit{available\_capital} / \textit{total\_value})$
-    \Comment{Capital utilisation}
-
-\State \Return $\mathbf{s}$ as \texttt{float32} array, $|\mathbf{s}| = 24$
-\end{algorithmic}
-\end{algorithm}
+The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features --- pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility --- each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. The second group is the four C++ engineered features from Table \ref{tab:engineered_features}, included without z-scoring but scaled by $\times100$ where necessary to match the order of magnitude of the normalised market features. The third group contains four agent position features: normalised liquidity deployed, position size as a fraction of initial capital, time in position normalised by episode length, and unrealised PnL normalised by initial capital. Four global features are appended: available capital ratio, total portfolio value ratio, episode progress, and capital utilisation fraction.
 
 \subsection{Action Space}
 
 The action space is \texttt{Discrete(7)}: action~0 holds; actions~1--3 add 10\%, 20\%, or 33\% of available capital, deducting a 0.05\% transaction cost; actions~4--6 remove 25\%, 50\%, or 100\% of the current position, returning proceeds net of cost to available capital. Add actions below a \$100 minimum position size are treated as holds; near-complete removals below the threshold close the position entirely. Invalid actions incur a small reward penalty of $-0.001$ rather than raising an exception, allowing training to continue while discouraging infeasible selections.
-
-\begin{algorithm}[H]
-\caption{AMM Environment Step}
-\label{alg:env_step}
-\begin{algorithmic}[1]
-\Require Discrete action $a \in \{0,\ldots,6\}$, current environment state
-\Ensure Next observation $o'$, reward $r$, termination flags
-
-\State $(\textit{type}, \alpha) \gets \textit{ActionMap}[a]$
-    \Comment{$(hold/add/remove,\; fraction)$}
-
-\If{$\textit{type} = \textsc{Add}$}
-    \State $x \gets \textit{available\_capital} \times \alpha$
-    \If{$x < \textit{min\_size}$}
-        \State treat as \textsc{Hold}
-    \Else
-        \State $x \gets x \times (1 - \textit{tx\_cost})$
-        \State Update VWAP blended entry price
-        \State $\textit{position} \mathrel{+}= x$ ; $\textit{available\_capital} \mathrel{-}= x / (1 - \textit{tx\_cost})$
-    \EndIf
-\ElsIf{$\textit{type} = \textsc{Remove}$}
-    \State $y \gets \textit{position} \times \alpha$
-    \State $\textit{position} \mathrel{-}= y$
-    \State $\textit{available\_capital} \mathrel{+}= y \times (1 - \textit{tx\_cost})$
-    \If{$\textit{position} < 10^{-6}$}
-        \State Reset position to zero \Comment{Clean full close}
-    \EndIf
-\EndIf
-
-\State $\textit{step} \mathrel{+}= 1$; $\textit{idx} \gets \textit{start\_idx} + \textit{step}$
-
-\vspace{0.4em}
-\State \textit{// Reward components}
-\State $f \gets \textit{volume}[\textit{idx}] \times \phi \times (\textit{position} / \textit{TVL})$
-    \Comment{Fee income}
-\State $\Delta\textit{IL} \gets \max(0,\; \textit{IL}(p_\textit{now}) - \textit{IL}(p_\textit{prev})) \times \textit{position}$
-    \Comment{Step-wise IL delta}
-\State $r \gets (w_f \cdot f - w_{\textit{il}} \cdot \Delta\textit{IL}) \;/\; C_0$
-    \Comment{Normalise by initial capital}
-
-\vspace{0.4em}
-\State $\textit{terminated} \gets \textit{idx} \ge |\textit{data}| - 1$
-       \textbf{ or } $\textit{total\_value} < 0.5 \cdot C_0$
-\State $\textit{truncated}  \gets \textit{step} \ge T_\text{max}$
-
-\State $o' \gets$ \Call{GetState}{$\textit{idx}$} \Comment{Algorithm \ref{alg:state}}
-\State \Return $o', r, \textit{terminated}, \textit{truncated}$
-\end{algorithmic}
-\end{algorithm}
 
 \subsection{Episode Dynamics and Termination}
 

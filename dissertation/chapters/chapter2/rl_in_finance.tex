@@ -1,32 +1,56 @@
 \section{Reinforcement Learning}
-% \begin{itemize}
-%     \item Markov Decision Process formulation
-%     \item Value-based vs. policy-based methods, and why value-based suits discrete allocation actions
-% \end{itemize}
+\label{sec:rl}
 
-Reinforcement Learning (RL) is a computational approach in which an \textit{agent} learns a policy by interacting with an environment and receiving numerical reward signals, such as in Figure \ref{fig:rl_diagram}, maximising the expected cumulative discounted return, $ G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1} $ \cite{sutton_2014}.
+Liquidity provision in Uniswap V3 is an inherently sequential decision problem: an LP must repeatedly
+observe market conditions and decide how to allocate capital, where each decision affects future fee
+income and impermanent loss exposure. Reinforcement Learning (RL) provides a principled framework
+for this class of problems, in which an \textit{agent} learns a policy through interaction with an
+environment by maximising the expected cumulative discounted return
+$G_t = \sum_{k=0}^{\infty} \gamma^k R_{t+k+1}$ \cite{sutton_2014}.
 
 \begin{figure}[h!]
     \centering
     \includegraphics[width=0.5\linewidth]{figures/Reinforcement Learning.jpg}
-    \caption{At each discrete time step, the agent observes a state $S_t$, selects action $A_t$ according to its current policy $\pi$, receives a reward signal $R_t$ and transitions to a new state $S_{t+1}$ \protect\cite{sutton_2014}}.
+    \caption{At each discrete time step, the agent observes a state $S_t$, selects action $A_t$
+    according to its current policy $\pi$, receives a reward signal $R_t$ and transitions to a
+    new state $S_{t+1}$ \protect\cite{sutton_2014}.}
     \label{fig:rl_diagram}
 \end{figure}
 
-The environment is formally modelled as a Markov Decision Process (MDP), defined by a tuple $ (S, A, P, R, \gamma) $ where the Markov property requires that the next state depends only on the current state and action. RL algorithms are broadly categorised into value-based, which learn an action-value function $Q(s, a)$ and derive the policy implicitly, and policy-based methods, which directly parameterise the policy, making them suited to continuous action spaces where enumerating Q-values is intractable. The liquidity allocation problem formulated in this project uses a \textit{continuous action space}, making policy-based methods a natural fit.
+The environment is formally modelled as a Markov Decision Process (MDP), defined by a tuple
+$(S, A, P, R, \gamma)$, where the Markov property requires that the next state depends only on the
+current state and action. RL algorithms are broadly categorised into value-based methods, which learn
+an action-value function $Q(s, a)$ and derive the policy implicitly, and policy-based methods, which
+directly parameterise the policy.
 
-\subsection{Proximal Policy Optimization} \label{sec:ppo}
-Proximal Policy Optimisation (PPO) \cite{schulman_2017} is a policy gradient algorithm for reinforcement learning (RL) that strikes a balance between sample efficiency, ease of implementation, and stable training. The algorithm collects trajectories by executing the current policy in the environment, computes advantage estimates, and then updates the policy parameters to maximise the expected return.
+\subsection{Proximal Policy Optimisation}
+\label{sec:ppo}
+
+Proximal Policy Optimisation (PPO) \cite{schulman_2017} is a policy gradient algorithm that strikes
+a balance between sample efficiency, ease of implementation, and stable training. The algorithm
+collects trajectories by executing the current policy in the environment, computes advantage
+estimates, and then updates the policy parameters to maximise the expected return.
 
 The key innovation is the \textbf{clipped probability ratio}. Define:
 \begin{equation}
     \rho_t(\theta) = \frac{\pi_\theta(a_t \mid s_t)}{\pi_{\theta_\text{old}}(a_t \mid s_t)}
 \end{equation}
-as the importance weight between the current and old policy. The unclipped surrogate ${E}_t[\rho_t(\theta)\hat{A}_t]$ allows off-policy reuse of collected data but is unbounded. PPO clips it:
- 
+as the importance weight between the current and old policy. The unclipped surrogate
+$\mathbb{E}_t[\rho_t(\theta)\hat{A}_t]$ allows off-policy reuse of collected data but is unbounded.
+PPO clips it:
 \begin{equation}
-    \boxed{L^{\text{CLIP}}(\theta) = {E}_t\left[\min\!\left(\rho_t(\theta)\,\hat{A}_t,\;\; \text{clip}\!\left(\rho_t(\theta), 1-\varepsilon, 1+\varepsilon\right)\hat{A}_t\right)\right]}
+    \boxed{L^{\text{CLIP}}(\theta) = \mathbb{E}_t\left[\min\!\left(\rho_t(\theta)\,\hat{A}_t,\;\;
+    \text{clip}\!\left(\rho_t(\theta), 1-\varepsilon, 1+\varepsilon\right)\hat{A}_t\right)\right]}
     \label{eq:ppo_clip}
 \end{equation}
- 
-where $\varepsilon \in (0,1)$ is typically set to $0.2$. This objective penalises updates that would change the policy too much in a single step, thus improving training stability.
+where $\varepsilon \in (0,1)$ is typically set to $0.2$. This objective penalises updates that would
+change the policy too much in a single step, improving training stability.
+
+The liquidity allocation problem formulated in this project uses a \textit{discrete action space},
+in which the agent selects from a finite set of predefined allocation decisions at each step.
+PPO is well-suited to this setting: it applies to both discrete and continuous spaces, and its
+clipped surrogate objective provides stable on-policy gradient updates that handle the
+high-variance reward signals characteristic of volatile AMM environments more robustly than
+purely value-based alternatives. This stability property is particularly relevant here, where
+large price movements can produce episodic reward spikes that would otherwise induce
+destabilising gradient steps.

@@ -1,3 +1,14 @@
+\section{Research Gap and Positioning}
+\label{sec:research_gap}
+
+The literature reviewed above collectively establishes that adaptive liquidity management in
+Uniswap V3 requires richer information than price alone, and that RL provides a principled
+framework for learning allocation policies under uncertainty. However, as Table
+\ref{tab:related_works_checklist} summarises, no existing work combines all four properties
+necessary for a fully grounded validation: real raw on-chain event data, tick-level pool state
+reconstruction, LP optimisation, and RL validation. The primary contribution of this project is
+to close that gap.
+
 \begin{table}[H]
     \centering
     \small
@@ -27,7 +38,7 @@
         & \xmark & \xmark & \cmark & \cmark \\
 
         \textit{Adaptive liquidity provision in uniswap v3 with deep
-        reinforcement learning} \cite{zhang_2023} \newline
+        reinforcement learning} \cite{zhang_2023} 
         & \xmark & \xmark & \cmark & \cmark \\
         \bottomrule
     \end{tabular}

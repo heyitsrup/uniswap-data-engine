@@ -1,6 +1,8 @@
 \section{Policy Inspection}
+\begin{figure}[H]
 \includegraphics*[width=\linewidth]{figures/Policy Inspection.png}
-
+\caption{Heatmap and Mean Action Probability of Learned Policy}
+\end{figure}
 \subsection{Action Probability Heatmap}
 
 The heatmap rows correspond to each discrete action; columns represent timesteps (0--100). Colour intensity denotes probability, with dark red ($\approx 1.0$) indicating near-certainty and pale yellow ($\approx 0.0$) indicating negligible probability. Add 10\% and Add 20\% show frequently high probabilities in the early phase (steps 0--55), with several near-deterministic decisions visible as dark cells. Add 33\% appears less frequently, at steps 5--10, 20--25, and again around steps 65--80. Remove 25\% becomes prominent after step 55, with strong activations from steps 60--100 marking a clear regime shift toward position management. Remove 50\% and Remove 100\% remain sparse, with Remove 100\% spiking notably around steps 5 and 45 corresponding to the full withdrawals observed in §~\ref{sec:eval_episode}. Hold carries low probability throughout. The heatmap confirms a two-phase strategy: an \textit{accumulation phase} (steps 0--55) dominated by Add actions, and a \textit{management/harvesting phase} (steps 55--100) where Remove 25\% becomes dominant.

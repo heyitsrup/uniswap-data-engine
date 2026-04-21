@@ -46,3 +46,104 @@ $$V_{\text{LP}} = x_t P_t + y_t = 2y_0\sqrt{\frac{P_t}{P_0}} = 2\sqrt{k P_t}$$
 Letting $r = P_t / P_0$, impermanent loss is defined as the ratio of LP value to hold value, minus one:
 $$IL(r) = \frac{V_{\text{LP}}}{V_{\text{hold}}} - 1 = \frac{2\sqrt{r}}{1 + r} - 1$$
 This expression is always $\leq$ 0, with equality only at $r = 1$. The loss is symmetric in log-price: a price halving and a price doubling produce equal magnitude IL. For $r = 2$, $IL \approx -0.057$ (5.7\%); for $r = 4$,$IL \approx -0.200$ (20\%) \cite{aigner_2021}.
+
+\chapter{Algorithms Appendix}
+
+\section{State Vector Construction}
+
+\begin{algorithm}[H]
+\caption{Observation Vector Construction}
+\label{alg:state}
+\begin{algorithmic}[1]
+\Require Current data index $\textit{idx}$, normalisation parameters
+         $\{\mu_c, \sigma_c\}$, agent position state, episode metadata
+\Ensure Observation vector $\mathbf{s} \in \mathbb{R}^{24}$
+
+\State $\mathbf{s} \gets []$
+
+\State \textit{// Group 1: 12 normalised market features}
+\ForAll{columns $c$ in \{reserve0, reserve1, reserve\_ratio, price,
+        $\Delta p_1$, $\Delta p_5$, $\Delta p_{20}$, volume,
+        vol\_ma$_5$, vol\_ma$_{20}$, $\sigma_5$, $\sigma_{20}$\}}
+    \State $\mathbf{s}.\text{append}\!\left(\dfrac{\textit{data}[\textit{idx}][c] - \mu_c}{\sigma_c}\right)$
+\EndFor
+
+\State \textit{// Group 2: 4 C++ engineered features (Table 3.1)}
+\State $\mathbf{s}.\text{append}(\sigma_\text{roll} \times 100)$
+    \Comment{Rolling volatility, scaled}
+\State $\mathbf{s}.\text{append}(\textit{TFI})$
+    \Comment{Trade flow imbalance, $\in [-1,1]$}
+\State $\mathbf{s}.\text{append}(\textit{LU})$
+    \Comment{Liquidity utilisation, $\in [0,1]$}
+\State $\mathbf{s}.\text{append}(|\textit{IL}| \times 100)$
+    \Comment{Impermanent loss estimate, scaled}
+
+\State \textit{// Group 3: 4 agent position features}
+\State $\mathbf{s}.\text{append}(\textit{liquidity} / C_0)$
+\State $\mathbf{s}.\text{append}(\textit{liquidity} / C_0)$
+    \Comment{position\_pct}
+\State $\mathbf{s}.\text{append}((\textit{step} - \textit{entry\_step}) / T_\text{max})$
+    \Comment{Normalised time in position}
+\State $\mathbf{s}.\text{append}(\textit{unrealised\_pnl} / C_0)$
+
+\State \textit{// Group 4: 4 global portfolio features}
+\State $\mathbf{s}.\text{append}(\textit{available\_capital} / C_0)$
+\State $\mathbf{s}.\text{append}(\textit{total\_value} / C_0)$
+\State $\mathbf{s}.\text{append}(\textit{step} / T_\text{max})$
+    \Comment{Episode progress}
+\State $\mathbf{s}.\text{append}(1 - \textit{available\_capital} / \textit{total\_value})$
+    \Comment{Capital utilisation}
+
+\State \Return $\mathbf{s}$ as \texttt{float32} array, $|\mathbf{s}| = 24$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Gymnasium Environment Step}
+\begin{algorithm}[H]
+\caption{AMM Environment Step}
+\label{alg:env_step}
+\begin{algorithmic}[1]
+\Require Discrete action $a \in \{0,\ldots,6\}$, current environment state
+\Ensure Next observation $o'$, reward $r$, termination flags
+
+\State $(\textit{type}, \alpha) \gets \textit{ActionMap}[a]$
+    \Comment{$(hold/add/remove,\; fraction)$}
+
+\If{$\textit{type} = \textsc{Add}$}
+    \State $x \gets \textit{available\_capital} \times \alpha$
+    \If{$x < \textit{min\_size}$}
+        \State treat as \textsc{Hold}
+    \Else
+        \State $x \gets x \times (1 - \textit{tx\_cost})$
+        \State Update VWAP blended entry price
+        \State $\textit{position} \mathrel{+}= x$ ; $\textit{available\_capital} \mathrel{-}= x / (1 - \textit{tx\_cost})$
+    \EndIf
+\ElsIf{$\textit{type} = \textsc{Remove}$}
+    \State $y \gets \textit{position} \times \alpha$
+    \State $\textit{position} \mathrel{-}= y$
+    \State $\textit{available\_capital} \mathrel{+}= y \times (1 - \textit{tx\_cost})$
+    \If{$\textit{position} < 10^{-6}$}
+        \State Reset position to zero \Comment{Clean full close}
+    \EndIf
+\EndIf
+
+\State $\textit{step} \mathrel{+}= 1$; $\textit{idx} \gets \textit{start\_idx} + \textit{step}$
+
+\vspace{0.4em}
+\State \textit{// Reward components}
+\State $f \gets \textit{volume}[\textit{idx}] \times \phi \times (\textit{position} / \textit{TVL})$
+    \Comment{Fee income}
+\State $\Delta\textit{IL} \gets \max(0,\; \textit{IL}(p_\textit{now}) - \textit{IL}(p_\textit{prev})) \times \textit{position}$
+    \Comment{Step-wise IL delta}
+\State $r \gets (w_f \cdot f - w_{\textit{il}} \cdot \Delta\textit{IL}) \;/\; C_0$
+    \Comment{Normalise by initial capital}
+
+\vspace{0.4em}
+\State $\textit{terminated} \gets \textit{idx} \ge |\textit{data}| - 1$
+       \textbf{ or } $\textit{total\_value} < 0.5 \cdot C_0$
+\State $\textit{truncated}  \gets \textit{step} \ge T_\text{max}$
+
+\State $o' \gets$ \Call{GetState}{$\textit{idx}$} \Comment{Algorithm \ref{alg:state}}
+\State \Return $o', r, \textit{terminated}, \textit{truncated}$
+\end{algorithmic}
+\end{algorithm}
