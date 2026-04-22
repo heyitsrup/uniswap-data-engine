@@ -1,3 +1,5 @@
+from typing import Optional
+
 import numpy as np
 import torch as th
 import matplotlib.pyplot as plt
@@ -35,7 +37,7 @@ def inspect_policy(ppo_model, eval_env):
     all_obs   = np.array(all_obs)
     return all_probs, all_obs
 
-def plot_policy_inspection(all_probs: np.ndarray):
+def plot_policy_inspection(all_probs: np.ndarray, save_path: Optional[str] = None):
     fig, axes = plt.subplots(1, 2, figsize=(16, 5))
     fig.suptitle('Policy Inspection', fontsize=13, fontweight='bold')
 
@@ -69,12 +71,15 @@ def plot_policy_inspection(all_probs: np.ndarray):
     ax.grid(True, alpha=0.3, axis='x')
 
     plt.tight_layout()
+    if save_path:
+        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        print(f"Evaluation figure saved -> {save_path}")
     plt.show()
 
     print('\nMost favoured action :', ACTION_LABELS[int(mean_probs.argmax())])
     print('Least favoured action:', ACTION_LABELS[int(mean_probs.argmin())])
 
-def plot_feature_action_correlation(all_probs: np.ndarray, all_obs: np.ndarray):
+def plot_feature_action_correlation(all_probs: np.ndarray, all_obs: np.ndarray, save_path: Optional[str] = None):
     chosen_actions = np.argmax(all_probs, axis=1)
     if all_obs.shape[1] == len(STATE_FEATURE_NAMES):
         corr = np.corrcoef(all_obs.T, chosen_actions)[-1, :-1]
@@ -88,6 +93,9 @@ def plot_feature_action_correlation(all_probs: np.ndarray, all_obs: np.ndarray):
         ax.set_xlabel('Pearson Correlation with Chosen Action Index')
         ax.grid(True, alpha=0.3, axis='x')
         plt.tight_layout()
+        if save_path:
+            fig.savefig(save_path, dpi=150, bbox_inches="tight")
+            print(f"Evaluation figure saved -> {save_path}")
         plt.show()
     else:
         print(f'State dim mismatch ({all_obs.shape[1]} vs {len(STATE_FEATURE_NAMES)}) — skipping correlation plot.')

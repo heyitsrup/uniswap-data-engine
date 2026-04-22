@@ -351,17 +351,19 @@ def run_ppo_agent(base_env, eval_env):
 # ========================
 # EVALUTION
 # ========================
-
+import numpy as np
 from ppo_agent import (
     load_best_model,
     run_ppo_episode,
     plot_episode_metrics,
     inspect_policy,
     plot_policy_inspection,
-    plot_feature_action_correlation
+    plot_feature_action_correlation,
+    run_comprehensive_evaluation,
+    plot_comparison_results
 )
 
-from gym_environment import RANDOM_SEED
+SAVE_DIR = Path("eval_results")
 
 def run_evaluation(model, vec_env, eval_env):
     print("\n" + "=" * 60)
@@ -369,19 +371,70 @@ def run_evaluation(model, vec_env, eval_env):
     print("=" * 60)
 
     best_model = load_best_model(model=model, vec_env=vec_env)
-    ppo_result = run_ppo_episode(best_model, eval_env, seed=RANDOM_SEED)
+    results = run_comprehensive_evaluation(
+        ppo_model=best_model,
+        env=eval_env,
+        n_episodes=30,
+        deterministic=True,
+    )
+
+    comparison_path = None
+    if SAVE_DIR:
+        SAVE_DIR.mkdir(parents=True, exist_ok=True)
+        comparison_path = str(SAVE_DIR / "strategy_comparison.png")
+
+    plot_comparison_results(results, save_path=comparison_path)
 
     print("\n" + "=" * 60)
-    print("STEP 10: Plot episode metrics")
+    print("STEP 10: Plot single qualitative episode metrics")
     print("=" * 60)
 
-    plot_episode_metrics(ppo_result)
+    ppo_pnls = np.array(results["ppo"]["pnls"])
+    median_seed = int(np.argsort(np.abs(ppo_pnls - ppo_pnls.mean()))[0])
+    print(f"\nRendering single-episode plot for seed {median_seed} "
+          f"(closest to mean PnL ${ppo_pnls.mean():+.2f})...")
+
+    representative_ep = run_ppo_episode(best_model, eval_env, seed=median_seed, deterministic=True)
+
+    episode_path = None
+    if SAVE_DIR:
+        episode_path = str(SAVE_DIR / "episode_metrics.png")
+
+    plot_episode_metrics(representative_ep, save_path=episode_path)
 
     inspect_result = inspect_policy(best_model, eval_env)
 
     plot_policy_inspection(inspect_result[0])
 
     plot_feature_action_correlation(inspect_result[0], inspect_result[1])
+
+    print("\n" + "=" * 60)
+    print("STEP 11: Dissertation Results Summary")
+    print("=" * 60)
+
+    initial_capital = ENV_CONFIG["initial_capital"]
+
+    for label, key in [
+        ("PPO Agent (full features)", "ppo"),
+        ("Hold (full deployment)",    "hold"),
+        ("Random Agent",              "random"),
+        ("PPO Agent (no C++ feats)",  "ppo_no_cpp"),
+    ]:
+        m = results[key]["mean"]
+        s = results[key]["std"]
+        ret = (m / initial_capital) * 100
+        print(f"  {label:<32}  ${m:>+8.2f} +/- ${s:.2f}  ({ret:>+.3f}%)")
+
+    ppo_mean    = results["ppo"]["mean"]
+    no_cpp_mean = results["ppo_no_cpp"]["mean"]
+    ppo_std     = results["ppo"]["std"]
+    delta       = ppo_mean - no_cpp_mean
+    print(f"\n  C++ feature perturbation delta : {delta:+.2f}")
+    if abs(delta) > ppo_std:
+        print("  Interpretation : |delta| > 1σ — C++ features are informative.")
+    else:
+        print("  Interpretation : |delta| <= 1σ — market features may dominate.")
+    print("=" * 60 + "\n")
 
 # ========================
 # MAIN
