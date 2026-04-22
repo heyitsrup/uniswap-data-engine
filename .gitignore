@@ -19,6 +19,7 @@ data_engine/data_engine.dSYM/*
 **/*.fls
 **/*.fdb_latexmk
 **/*.synctex.gz
+**/*.synctex
 **/*.bbl
 **/*.blg
 **/*.lof
