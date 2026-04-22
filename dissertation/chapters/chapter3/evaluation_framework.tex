@@ -15,7 +15,7 @@ Furthermore, PPO's clipped surrogate objective § \ref{sec:ppo} addresses the we
 
 \subsection{Evaluation Metrics}
 
-Agent training convergence is monitored across the 100,000-step training budget to assess whether a learning signal is present at all. Four primary diagnostic metrics are tracked.
+Agent training convergence is monitored across the 500,000-step training budget to assess whether a learning signal is present at all. Four primary diagnostic metrics are tracked.
 
 \textbf{Policy and value loss} measure the outputs of the two heads of the actor-critic architecture directly. Policy loss tracks the clipped surrogate objective $L^{\text{CLIP}}$ (Equation \ref{eq:ppo_clip}); stabilisation over training updates indicates the policy has converged to a consistent set of action probabilities rather than oscillating between competing behaviours. Value loss measures the mean-squared error between the critic's predicted return and the observed discounted return; a declining and stable value loss indicates the critic has learned a reliable approximation of the reward landscape from the engineered features. In the context of this project, value loss stabilisation is particularly diagnostic: if the state representation produced by the data engine lacks structure, the critic cannot form useful predictions regardless of training duration, and value loss will remain high or erratic.
 
