@@ -270,6 +270,8 @@ from ppo_agent import (
 from stable_baselines3.common.callbacks import EvalCallback, CallbackList
 from stable_baselines3 import PPO
 
+SAVE_DIR = Path("eval_results")
+
 def init_ppo_agent(base_env, eval_env):
     monitor_env = Monitor(base_env, filename=str(LOG_DIR / 'train'))
     vec_env = DummyVecEnv([lambda: monitor_env])
@@ -344,7 +346,11 @@ def run_ppo_agent(base_env, eval_env):
     print("Step 9: Training diagnostics")
     print("=" * 60)
 
-    plot_training_diagnostics(reward_logger=reward_logger, explained_variance_callback=explained_variance_callback)
+    training_path = None
+    if SAVE_DIR:
+        training_path = str(SAVE_DIR / "training_diagnostics.png")
+    
+    plot_training_diagnostics(reward_logger=reward_logger, explained_variance_callback=explained_variance_callback, save_path=training_path)
 
     return model, vec_env, eval_env
 
@@ -363,8 +369,6 @@ from ppo_agent import (
     plot_comparison_results
 )
 
-SAVE_DIR = Path("eval_results")
-
 def run_evaluation(model, vec_env, eval_env):
     print("\n" + "=" * 60)
     print("STEP 9: Load best model and run evaluation episode")
@@ -380,7 +384,6 @@ def run_evaluation(model, vec_env, eval_env):
 
     comparison_path = None
     if SAVE_DIR:
-        SAVE_DIR.mkdir(parents=True, exist_ok=True)
         comparison_path = str(SAVE_DIR / "strategy_comparison.png")
 
     plot_comparison_results(results, save_path=comparison_path)
@@ -404,9 +407,17 @@ def run_evaluation(model, vec_env, eval_env):
 
     inspect_result = inspect_policy(best_model, eval_env)
 
-    plot_policy_inspection(inspect_result[0])
+    policy_path = None
+    if SAVE_DIR:
+        policy_path = str(SAVE_DIR / "policy_inspection.png")
 
-    plot_feature_action_correlation(inspect_result[0], inspect_result[1])
+    plot_policy_inspection(inspect_result[0], save_path=policy_path)
+
+    feature_path = None
+    if SAVE_DIR:
+        feature_path = str(SAVE_DIR / "feature_action_correlation.png")
+
+    plot_feature_action_correlation(inspect_result[0], inspect_result[1], save_path=feature_path)
 
     print("\n" + "=" * 60)
     print("STEP 11: Dissertation Results Summary")

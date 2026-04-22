@@ -190,6 +190,7 @@ def plot_training_diagnostics(
             fontsize=8, color='crimson',
             arrowprops=dict(arrowstyle='->', color='crimson', lw=1.0),
         )
+        print(final_ev)
         ax.legend(fontsize=8)
     else:
         ax.text(

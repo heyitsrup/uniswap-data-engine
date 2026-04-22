@@ -1,10 +1,12 @@
 \section{Feature--Action Correlation Analysis} \label{sec:feature_action_correlation}
 \begin{figure}[H]
-\includegraphics*[width=\linewidth]{figures/Feature-Action Correlation.png}
-\caption{Feature-Action Pearson Correlation}
+\includegraphics*[width=\linewidth]{figures/feature_action_correlation.png}
+\caption{Pearson correlation between each state feature and the greedy action index. Positive values indicate the feature pushes the policy toward higher-indexed removal actions; negative values toward lower-indexed add actions.}
 \end{figure}
 
-The chart displays the Pearson correlation between each state feature and the chosen action index, where positive values indicate the feature pushes the policy toward higher-indexed remove actions and negative values toward lower-indexed add actions.
+The chart displays the Pearson correlation between each of the 24 state features and the chosen action index. In this action space, higher indices correspond to larger removal actions (Remove 25\%, 50\%, 100\%), so positive correlations indicate the feature promotes withdrawal and negative correlations indicate it promotes deployment.
+
+Note that the polarity of several correlations has \textit{reversed} relative to the single-episode analysis in earlier work, reflecting the qualitative shift in policy identified in § \ref{sec:policy_inspection}: the evaluation policy is now predominantly an add-biased strategy (Add 20\% and Add 33\%), changing the action-index distribution against which correlations are computed.
 
 \subsection{Feature-by-Feature Analysis}
 
@@ -15,30 +17,39 @@ The chart displays the Pearson correlation between each state feature and the ch
         \toprule
             \textbf{Feature} & \textbf{Direction} & \textbf{Interpretation} \\
         \midrule
-            \texttt{available\_capital\_norm} & Strong positive ($\approx +0.50$) & More idle capital pushes toward removal, signalling readiness to redeploy. \\
-            \texttt{timestep\_norm} & Positive ($\approx +0.45$) & Later timesteps favour removal; consistent with end-of-episode position unwinding. \\
-            \texttt{duration\_norm} & Moderate positive ($\approx +0.30$) & Longer time in position pushes toward removal; manages position age. \\
-            \texttt{liquidity\_utilisation} & Moderate positive ($\approx +0.22$) & Agent asscoiates recently added in-range positions with removal \\
-            \texttt{capital\_util} & Moderate negative ($\approx -0.43$) & High existing deployment discourages further additions. \\
-            \texttt{total\_value\_norm} & Negative ($\approx -0.40$) & Higher portfolio value correlates with add actions. \\
-            \texttt{unrealized\_pnl\_norm}, \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.38$) & Positive PnL, larger position size, and deeper pool liquidity all reinforce staying in or adding to position. \\
-            \texttt{impermanent\_loss\_abs} & Negative ($\approx -0.28$) & Higher IL encourages adding rather than removing. \\
-            \texttt{rolling\_volatility}, \texttt{volatility\_5}, \texttt{volatility\_20} & Negative ($\approx -0.38$) & Higher volatility correlates with add actions; consistent with volatility driving fee-generating volume. \\
-            \texttt{volume\_ma\_5}, \texttt{volume\_ma\_20}, \texttt{volume} & Strongly negative ($\approx -0.60$ to $-0.22$) & High volume is the strongest add-trigger; volume directly signals fee generation opportunity. \\
-            \texttt{price\_change\_1/5/20} & Negative ($\approx -0.22$ to $-0.28$) & Recent price appreciation associates with add actions. \\
-            \texttt{price} & Strongly negative ($\approx -0.62$) & Higher absolute price correlates with add-type actions. \\
+            \texttt{total\_value\_norm} & Strong positive ($\approx +0.28$) & Higher total portfolio value is now associated with removal, reflecting end-of-episode profit-taking. \\
+            \texttt{available\_capital\_norm} & Positive ($\approx +0.19$) & Idle capital promotes removal, signalling readiness to redeploy after consolidation. \\
+            \texttt{rolling\_volatility} $\times$100 & Strong positive ($\approx +0.34$) & The C++ rolling volatility feature is the strongest single correlate of removal actions, a reversal from prior analysis. High volatility now triggers withdrawal rather than deployment. \\
+            \texttt{volatility\_20} & Positive ($\approx +0.27$) & Medium-term volatility reinforces the removal signal from \texttt{rolling\_volatility}. \\
+            \texttt{volume\_ma\_20}, \texttt{volume\_ma\_5}, \texttt{volume} & Positive ($\approx +0.10$ to $+0.24$) & Volume is now associated with removal; consistent with a strategy that deploys capital before high-volume periods and withdraws afterward. \\
+            \texttt{impermanent\_loss\_abs} $\times$100 & Positive ($\approx +0.10$) & Higher IL associates with removal, suggesting the agent has learned some degree of loss-limiting behaviour absent in earlier training. \\
+            \texttt{trade\_flow\_imbalance} & Weak positive ($\approx +0.05$) & Directional imbalance has a small positive effect; one-sided flow marginally promotes withdrawal. \\
+            \texttt{liquidity\_utilisation} & Near-zero & Minimal influence on action selection. \\
+            \texttt{capital\_util} & Moderate negative ($\approx -0.21$) & High existing deployment discourages further additions, consistent with capital saturation effects. \\
+            \texttt{timestep\_norm} & Strong negative ($\approx -0.31$) & Later in the episode, the agent favours add actions --- a reversal from end-of-episode unwinding seen previously, consistent with the sustained deployment strategy. \\
+            \texttt{duration\_norm} & Strong negative ($\approx -0.30$) & Longer time in position reinforces add actions, indicating the agent commits to long-running positions. \\
+            \texttt{unrealized\_pnl\_norm} & Negative ($\approx -0.25$) & Positive unrealised PnL promotes add actions; the agent maintains or increases winning positions. \\
+            \texttt{position\_pct}, \texttt{liquidity\_norm} & Negative ($\approx -0.21$) & Larger existing positions associate with continued deployment. \\
+            \texttt{price} & Positive ($\approx +0.25$) & Higher absolute ETH price correlates with removal; the agent is more conservative at higher price levels. \\
+            \texttt{price\_change\_5} & Strong negative ($\approx -0.38$) & Recent 5-window price appreciation is the strongest individual add-trigger; the agent chases momentum. \\
+            \texttt{price\_change\_1} & Negative ($\approx -0.14$) & Short-term price gains reinforce add actions. \\
+            \texttt{price\_change\_20} & Moderate negative ($\approx -0.07$) & Long-term appreciation has a weaker but consistent add-promoting effect. \\
             \texttt{reserve\_ratio} & Near-zero & Minimal influence on action selection. \\
         \bottomrule
     \end{tabular}
-\caption{Summary of Feature--Action Correlations}
+\caption{Summary of Feature--Action Correlations (representative evaluation episode)}
 \end{table}
 \normalsize
 
 \subsection{Key Takeaways}
 
 \begin{enumerate}
-    \item \textbf{Volume is the dominant add-trigger}: \texttt{volume\_ma\_5} and \texttt{price} exhibit the strongest negative correlations ($\approx -0.60$), indicating the agent has learned that high trading volume justifies deploying more liquidity to capture fees.
-    \item \textbf{Time and capital availability drive removal}: The agent removes liquidity as the episode progresses (\texttt{timestep\_norm}) and when significant capital remains undeployed (\texttt{available\_capital\_norm}), consistent with an end-of-episode unwinding strategy.
-    \item \textbf{IL does not trigger removal}: High \texttt{impermanent\_loss\_abs} is associated with add actions, not remove actions. This may reflect the agent accepting short-term IL in anticipation of fee recovery, though it may also represent a limitation of the learned policy.
-    \item \textbf{Volatility promotes adds}: Short and medium-term volatility metrics both correlate in the add direction, which is economically rational since AMM fee income rises with volatility-driven trading volume.
+    \item \textbf{Rolling volatility is the strongest removal trigger}: \texttt{rolling\_volatility}$\times$100, the C++ engine's primary risk feature, now shows the highest positive correlation ($\approx +0.34$) --- the agent withdraws during high-volatility windows, which is economically rational for an IL-aware policy. This represents a meaningful reversal from prior analysis and constitutes the clearest evidence of the C++ feature influencing policy in the expected direction.
+    \item \textbf{Price momentum drives adds}: \texttt{price\_change\_5} exhibits the strongest negative correlation ($\approx -0.38$), indicating the agent has learned to increase deployment following sustained price appreciation --- a momentum-following behaviour consistent with higher fee generation during trending markets.
+    \item \textbf{Time and duration now promote adds}: \texttt{timestep\_norm} and \texttt{duration\_norm} both show negative correlations ($\approx -0.30$), opposite to earlier results. The agent maintains and extends positions over time rather than unwinding them, consistent with the dominant Add 20\%/Add 33\% policy.
+    \item \textbf{IL now promotes removal}: \texttt{impermanent\_loss\_abs} is now positively correlated with removal actions ($\approx +0.10$), a small but directionally correct signal suggesting the agent has developed some loss-limiting capacity. The earlier IL-indifference finding may have reflected a different training configuration rather than a fundamental limitation of the reward signal.
 \end{enumerate}
+
+\subsection{C++ Feature Signal Assessment}
+
+Of the four C++ engineered features, \texttt{rolling\_volatility}$\times$100 shows the strongest and most interpretable correlation with action selection ($+0.34$, highest in the chart). \texttt{impermanent\_loss\_abs}$\times$100 shows a weaker but directionally sensible positive correlation ($+0.10$). \texttt{trade\_flow\_imbalance} is near-zero ($+0.05$), and \texttt{liquidity\_utilisation} is effectively zero. This pattern is consistent with the feature perturbation test result (§~\ref{sec:eval_episode}): the engine's volatility output carries the most actionable signal, while the other three features contribute minimally to marginal PnL at evaluation time.
