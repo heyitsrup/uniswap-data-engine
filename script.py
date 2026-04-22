@@ -442,11 +442,11 @@ def run_evaluation(model, vec_env, eval_env):
 
 def main():
     # run_extraction()
-    compile_cpp()
-    run_preprocessing()
-    # base_env, eval_env = run_environment()
-    # model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
-    # run_evaluation(model, vec_env, eval_env)
+    # compile_cpp()
+    # run_preprocessing()
+    base_env, eval_env = run_environment()
+    model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
+    run_evaluation(model, vec_env, eval_env)
 
 
 if __name__ == "__main__":

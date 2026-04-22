@@ -33,7 +33,7 @@ PPO_CONFIG = dict(
     seed          = RANDOM_SEED,
 )
 
-TOTAL_TIMESTEPS = 100_000   # increase for production runs
+TOTAL_TIMESTEPS = 500_000   # increase for production runs
 
 STATE_FEATURE_NAMES = [
     'reserve0', 'reserve1', 'reserve_ratio',

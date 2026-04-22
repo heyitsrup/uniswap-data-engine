@@ -1,6 +1,6 @@
 ENV_CONFIG = dict(
     initial_capital       = 10_000.0,
-    max_episode_steps     = 100,       # 100 × 1-hour windows per episode
+    max_episode_steps     = 100,       # 200 × 1-hour windows per episode
     fee_tier              = 0.0005,    # USDC/ETH 0.05% pool
     num_pools             = 1,
     volatility_penalty_coef = 0.1,
