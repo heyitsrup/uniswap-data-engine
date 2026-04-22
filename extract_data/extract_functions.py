@@ -25,7 +25,8 @@ class BulkExtractor:
                 result = self.fetcher.fetch_swaps_events(
                     limit=100,
                     cursor=cursor,
-                    start_timestamp=start_timestamp
+                    start_timestamp=start_timestamp,
+                    end_timestamp=end_timestamp
                 )
 
                 if not result or 'data' not in result:
@@ -80,7 +81,8 @@ class BulkExtractor:
                 result = self.fetcher.fetch_liquidity_events(
                     limit=100,
                     cursor=cursor,
-                    start_timestamp=start_timestamp
+                    start_timestamp=start_timestamp,
+                    end_timestamp=end_timestamp
                 )
 
                 if not result or 'data' not in result:

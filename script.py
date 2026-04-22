@@ -69,8 +69,8 @@ def run_extraction():
     api_key = fetch_api_key()
     client = CodexClient(api_key=api_key)
 
-    start_timestamp = 1774825200
-    end_timestamp = int(time.time())
+    start_timestamp = 1772323200    # 01-03-2026
+    end_timestamp = 1774911600      # 31-03-2026
 
     extract_single_pool(client, start_timestamp, end_timestamp)
 
@@ -442,11 +442,11 @@ def run_evaluation(model, vec_env, eval_env):
 
 def main():
     # run_extraction()
-    # compile_cpp()
-    # run_preprocessing()
-    base_env, eval_env = run_environment()
-    model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
-    run_evaluation(model, vec_env, eval_env)
+    compile_cpp()
+    run_preprocessing()
+    # base_env, eval_env = run_environment()
+    # model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
+    # run_evaluation(model, vec_env, eval_env)
 
 
 if __name__ == "__main__":
