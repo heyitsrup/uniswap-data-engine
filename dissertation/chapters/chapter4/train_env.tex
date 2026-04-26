@@ -8,7 +8,7 @@ On initialisation, \texttt{\_load\_data()} reads the engine CSV, sorts rows by \
 
 \subsection{State Space}
 
-The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features --- pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility --- each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. 
+The observation vector has dimension 24, constructed in \texttt{\_get\_state()} as the concatenation of three feature groups. The first comprises 12 market features - pool reserves, reserve ratio, price, price changes at three horizons, volume, volume moving averages, and short- and medium-term volatility - each z-scored against full-dataset statistics computed once at initialisation to prevent lookahead bias. 
 
 The second group is the four C++ engineered features from Table \ref{tab:engineered_features}, included without z-scoring but scaled by $\times100$ where necessary to match the order of magnitude of the normalised market features. 
 

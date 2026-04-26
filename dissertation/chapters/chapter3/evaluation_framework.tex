@@ -24,7 +24,7 @@ Agent training convergence is monitored across the 500,000-step training budget 
     \text{EV} = 1 - \frac{\text{Var}(R_t - V(s_t))}{\text{Var}(R_t)}
     \label{eq:ev}
 \end{equation}
-where $R_t$ is the observed return and $V(s_t)$ is the critic's prediction. An EV of 1.0 indicates perfect prediction; values near or below 0 indicate the critic performs no better than a constant baseline, meaning the state features encode no exploitable structure. Explained variance is a standard diagnostic in PPO implementations \cite{schulman_2017} and is directly interpretable as a measure of feature quality: a high EV is evidence that the engineered state representation --- produced by the C++ data engine --- encodes sufficient information for stable value function approximation. This makes it the most direct available instrument for evaluating the engine's output, which is the primary objective of this project.
+where $R_t$ is the observed return and $V(s_t)$ is the critic's prediction. An EV of 1.0 indicates perfect prediction; values near or below 0 indicate the critic performs no better than a constant baseline, meaning the state features encode no exploitable structure. Explained variance is a standard diagnostic in PPO implementations \cite{schulman_2017} and is directly interpretable as a measure of feature quality: a high EV is evidence that the engineered state representation - produced by the C++ data engine - encodes sufficient information for stable value function approximation. This makes it the most direct available instrument for evaluating the engine's output, which is the primary objective of this project.
 
 \textbf{Reward trajectory and variance} track cumulative episode reward over training and its
 variance across episodes. A rising mean reward with declining variance is the canonical
@@ -41,7 +41,7 @@ step:
 High entropy early in training reflects broad exploration; decay over time toward a lower but
 non-zero value indicates the agent is converging on preferred actions while retaining
 sufficient stochasticity to avoid premature collapse \cite{mnih_2016}. An entropy that
-collapses to zero early indicates degenerate policy concentration --- the agent has fixed on a
+collapses to zero early indicates degenerate policy concentration - the agent has fixed on a
 single action regardless of state, which would suggest the features do not provide enough
 discriminative signal to justify varied behaviour. An entropy that never decays indicates the
 agent has failed to learn any structured policy at all.
@@ -52,8 +52,8 @@ that information translates into improved decisions; and entropy monitors whethe
 resulting policy is structured rather than degenerate. Because the RL agent serves as a probe
 for feature quality rather than as a deployable strategy, this hierarchy is explicitly
 oriented toward evaluating the data engine's output. Strong performance on all four metrics
-is evidence that the engineered features --- volatility, trade flow imbalance, liquidity
-utilisation, and impermanent loss estimate --- encode sufficient structure for stable policy
+is evidence that the engineered features - volatility, trade flow imbalance, liquidity
+utilisation, and impermanent loss estimate - encode sufficient structure for stable policy
 learning, which constitutes the primary validation criterion of this project.
 
 It bears emphasis that strong benchmark performance by the RL agent is not the criterion for

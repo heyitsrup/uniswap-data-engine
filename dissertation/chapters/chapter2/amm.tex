@@ -74,11 +74,11 @@ For a price ratio $r = P_t/P_0$, where $P_0$ is the price at deposit and $P_t$ i
 
 This function is symmetric in log-price space and always non-positive: IL is zero when $r = 1$ and grows in magnitude as price diverges in either direction. A price doubling $(r = 2)$ results in approximately 5.7\% IL, while a 4x move results in approximately 20\% IL \cite{pintail_2019}. A full derivation from first principles is provided in Appendix~\ref{appendix:il}.
 
-The relationship between fee income and impermanent loss defines the core trade-off for any LP strategy: fees accumulate continuously while the position remains in range, but IL can silently erode and potentially outweigh those fees during volatile periods.
-
 \begin{figure}[H]
     \centering
     \includegraphics[width=0.85\linewidth]{figures/impermanent-loss.png}
     \caption{Impermanent loss curve plotting $IL\%$ against the price ratio $r$ \protect\cite{docs_balancer_il}}
     \label{fig:il}
 \end{figure}
+
+The relationship between fee income and impermanent loss defines the core trade-off for any LP strategy: fees accumulate continuously while the position remains in range, but IL can silently erode and potentially outweigh those fees during volatile periods.

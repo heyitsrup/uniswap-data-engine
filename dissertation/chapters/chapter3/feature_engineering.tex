@@ -1,8 +1,8 @@
 \subsection{Feature Engineering} \label{sec:feature_engineering}
 
-The preprocessing pipeline produces cleaned, time-indexed event data, but raw aggregated quantities are insufficient as direct inputs to the RL environment. The state representation must encode forward-relevant signals: quantities carrying predictive information about near-term fee income and impermanent loss exposure. Feature engineering is the stage at which domain knowledge about AMM dynamics is encoded into the dataset, and its quality directly determines the ceiling of any downstream model trained on it. 
+The preprocessing pipeline produces cleaned, time-indexed event data, but aggregated quantities are still insufficient as direct inputs to the RL environment. The state representation must encode forward-relevant signals: quantities carrying predictive information about near-term fee income and IL exposure. Feature engineering is the stage at which domain knowledge about AMM dynamics is encoded into the dataset, and its quality directly determines the ceiling of any downstream model trained on it. 
 
-Four categories of features are constructed per pool per time window. 
+Four features are constructed per pool per time window. 
 
 \begin{table}[H]
     \centering
@@ -12,27 +12,32 @@ Four categories of features are constructed per pool per time window.
         \textbf{Feature} & \textbf{How is the feature computed?} & \textbf{Why was this feature selected?} \\
         \midrule
         
-        Volatility &
+        \texttt{rolling\_volatility} &
         Standard deviation of log returns over a configurable trailing window of per-window observations &
         Volatility is the primary risk signal for impermanent loss exposure, which is a convex function of price divergence. \\
         
-        Trade Flow Imbalance &
+        \texttt{trade\_flow\_imbalance} &
         $(V_{\text{buy}} - V_{\text{sell}}) / V_{\text{total}}$, normalised to $\{-1, +1\}$ from signed per-window token flows &
         Directional asymmetry in swap volume signals potential price movement toward range boundaries, reducing fee accrual likelihood. \\
         
-        Liquidity Utilisation &
+        \texttt{liquidity\_utilisation} &
         Fraction of mint events in the current window satisfying $\texttt{tick\_lower} \leq \tau < \texttt{tick\_upper}$, where $\tau$ is the current reconstructed tick &
         Measures the in-range positioning quality of newly deployed liquidity relative to prevailing market prices. \\
         
-        Impermanent Loss Estimate &
+        \texttt{impermanent\_loss} &
         $\mathrm{IL}(r) = 2\sqrt{r}/(1+r) - 1$ applied to the within-window open-to-close price ratio $r$, clamped to $\{-\infty, 0\}$ &
         Provides a per-window retrospective loss estimate, directly informing the IL component of the reward function. \\
         
         \bottomrule
     \end{tabular}
-    \caption{Engineered features produced by the data engine and supplied to the downstream reinforcement learning environment.}
+    \caption{Engineered features produced by the data engine and supplied to the downstream RL environment.}
     \label{tab:engineered_features}
 \end{table}
 \normalsize
 
 Features are selected for their theoretical relationship to reward function components rather than through empirical selection. Since the RL simulation exists to validate the data engine, features with clear theoretical grounding provide a more interpretable validation signal than those chosen by an opaque selection process.
+Heimbach et al.\ \cite{heimbach_2022} establish empirically that LP returns on Uniswap V3 are primarily driven by price volatility and the fraction of time a position remains in range, directly motivating both the volatility and liquidity utilisation features. 
+
+The theoretical basis for trade flow imbalance derives from market microstructure: Easley, López de Prado, and O'Hara \cite{easley_2012} introduce the concept of order flow toxicity, demonstrating that directional volume imbalance is the primary adverse selection signal faced by liquidity providers - when order flow becomes persistently one-sided, market makers face losses irrespective of their position width. 
+
+In the AMM context, this translates directly to the risk of price moving through and beyond a concentrated position's boundaries. The impermanent loss estimate is motivated by Aigner and Dhaliwal \cite{aigner_2021} and Xiong et al.\ \cite{xiong_2023} as described above, with Heimbach et al.\ \cite{heimbach_2022} further confirming that fee accrual ceases entirely once price exits the active range while IL continues to accumulate, making a per-window retrospective IL measure a direct input to the reward signal.
