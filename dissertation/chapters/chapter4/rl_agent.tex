@@ -18,9 +18,7 @@ Three callbacks run in parallel during training, each collecting a distinct diag
 
 \subsection{Agent Evaluation and Policy Inspection}
 
-\texttt{agent\_evaluation.py} runs 30 100-step deterministic evaluation episodes at using the best saved checkpoint. Each episode is executed with \texttt{ppo\_model.predict(obs,\;deterministic=True)} at each step, and per-step records of cumulative reward, fees, IL, portfolio value, action decisions, capital allocation, net PnL and action timeline are rendered as a $3 \times 3$ figure characterising the learned policy's qualitative behaviour.
-
-[TODO: COMPARISON RESULTS]
+\texttt{agent\_evaluation.py} runs 30 100-step deterministic evaluation episodes at using the best saved checkpoint. Each episode is executed with \texttt{ppo\_model.predict(obs,\;deterministic=True)} at each step, and per-step records of cumulative reward, fees, IL, portfolio value, action decisions, capital allocation, net PnL and action timeline are rendered as a $3 \times 3$ figure characterising the learned policy's qualitative behaviour. An $1 \times 2$ figure of mean ± std net PnL bar chart for all four strategies and PnL distribution: PPO vs PPO-no-cpp feature perturbation was also generated.
 
 \texttt{policy\_inspection.py} provides two additional analyses: 
 

@@ -1,7 +1,5 @@
 \section{Data Extraction}
 
-The effectiveness of downstream DeFi applications is predicated on the quality and availability of comprehensive, high-fidelity historical data. The dataset for this project consists of swap (mint/burn) and liquidity event data spanning from 01 March 2026 00:00:00 GMT+0000 to 31 March 2026 00:00:00 GMT+0000. We selected the USDC/ETH pool at 0.05\% fee tier.
-
 \subsection{Blockchain Indexing Service Selection}
 
 While direct interaction with Ethereum nodes via JSON-RPC provides maximal control, this approach incurs significant computational overhead. Codex.io (previously Defined.fi) \cite{codex_2026} provided a more practical alternative, offering pre-built GraphQL endpoints optimised for DeFi protocols across 48+ blockchain networks. Its free tier was deemed sufficient for this project for the following reasons:

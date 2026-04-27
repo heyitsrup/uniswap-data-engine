@@ -2,7 +2,7 @@
 
 The preprocessing pipeline produces cleaned, time-indexed event data, but aggregated quantities are still insufficient as direct inputs to the RL environment. The state representation must encode forward-relevant signals: quantities carrying predictive information about near-term fee income and IL exposure. Feature engineering is the stage at which domain knowledge about AMM dynamics is encoded into the dataset, and its quality directly determines the ceiling of any downstream model trained on it. 
 
-Four features are constructed per pool per time window. 
+Four features are constructed per time window. 
 
 \begin{table}[H]
     \centering
