@@ -1,13 +1,9 @@
 \section{Research Gap and Positioning}
 \label{sec:research_gap}
 
-The literature reviewed above collectively establishes that adaptive liquidity management in
-Uniswap V3 requires richer information than price alone, and that RL provides a principled
-framework for learning allocation policies under uncertainty. However, as Table
-\ref{tab:related_works_checklist} summarises, no existing work combines all four properties
-necessary for a fully grounded validation: real raw on-chain event data, tick-level pool state
-reconstruction, LP optimisation, and RL validation. The primary contribution of this project is
-to close that gap.
+This project advances the field of AMM liquidity management by shifting the focus from descriptive analytics to prescriptive decision support. While foundational analyses of Uniswap V3 dynamics—such as those by Adams et al. \cite{adams_2021} and empirical studies on impermanent loss by Pintail \cite{pintail_2019} have established that price data alone is insufficient for adaptive management, existing research has lacked a comprehensive framework for learning allocation policies. 
+
+The primary contribution of this work is the integration of a production-quality data processing pipeline with a validated RL framework. By constructing a machine-learnable feature representation, this project demonstrates the emergence of non-trivial allocation policies. Crucially, as summarized in Table \ref{tab:related_works_checklist}, this research closes a significant gap in the literature by being the first to combine all four properties necessary for a fully grounded validation: real raw on-chain event data, tick-level pool state reconstruction, LP optimization, and RL validation.
 
 \begin{table}[H]
     \centering
@@ -40,6 +36,8 @@ to close that gap.
         \textit{Adaptive liquidity provision in uniswap v3 with deep
         reinforcement learning} \cite{zhang_2023} 
         & \xmark & \xmark & \cmark & \cmark \\
+        \midrule
+        \textit {This Project} & \cmark & \cmark & \cmark & \cmark \\
         \bottomrule
     \end{tabular}
 \caption{Checklist comparison of related works and attributes relevant to this project.}

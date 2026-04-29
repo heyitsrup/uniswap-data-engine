@@ -60,3 +60,5 @@ high-variance reward signals characteristic of volatile AMM environments more ro
 purely value-based alternatives. This stability property is particularly relevant here, where
 large price movements can produce episodic reward spikes that would otherwise induce
 destabilising gradient steps.
+
+The reward function design (penalising both impermanent loss and volatility) is conceptually related to risk-adjusted return objectives in classical portfolio theory, but adapted to the specific mechanics of concentrated liquidity provision in which the relationship between price range and fee income is non-linear and tick-dependent. The use of explained variance as a primary evaluation metric, rather than cumulative reward alone, represents a methodological contribution that provides a more theoretically grounded assessment of feature quality than is typically reported in applied RL-for-finance work.
