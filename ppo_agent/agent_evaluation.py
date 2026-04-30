@@ -5,20 +5,18 @@ Multi-episode evaluation of the best saved PPO model with three
 additional robustness checks:
 
   1. 30-seed PPO evaluation (replaces single-episode result with a
-     distribution: mean ± std).  [Problem 3]
+     distribution: mean ± std).
   2. Hold baseline and random-agent baseline computed over the same 30
-     start points for a fair, apples-to-apples comparison.  [Problem 1]
+     start points for a fair, apples-to-apples comparison.
   3. Feature perturbation test: zeroes the four C++ engineered features
      (indices 12–15 of the observation vector) during inference to
-     assess how much signal the agent has learned from them.  [Problem 2]
+     assess how much signal the agent has learned from them.
 
-Panels (2 × 3, one cell intentionally merged concept):
-  [0,0] Cumulative Reward          – step-level reward accumulation
-  [0,1] Portfolio Value + Actions  – value curve with action overlay
-  [0,2] Fee Income vs IL per Step  – per-step breakdown
-  [1,0] Capital Allocation         – deployed vs available stack
-  [1,1] Net PnL (fees − IL)        – cumulative profit signal
-  [1,2] Action Timeline            – colour-coded sequence
+Single-episode figure (2×2):
+  [0,0] Cumulative Reward
+  [0,1] Portfolio Value + Actions
+  [1,0] Fee Income vs IL per Step
+  [1,1] Capital Allocation
 """
 
 from __future__ import annotations
@@ -38,12 +36,27 @@ from .config import ACTION_LABELS, MODEL_DIR
 
 plt.style.use("seaborn-v0_8-darkgrid")
 
+# Global font sizes
+_TITLE_SIZE  = 14
+_LABEL_SIZE  = 12
+_TICK_SIZE   = 11
+_LEGEND_SIZE = 10
+_ANNOT_SIZE  = 10
+
 _CMAP = plt.colormaps["tab10"]
 _ACTION_COLORS = [_CMAP(i / max(len(ACTION_LABELS), 1)) for i in range(len(ACTION_LABELS))]
 
 # Indices of the four C++ engineered features inside the observation vector.
 # Layout: [12 market | 4 C++ | 4 position | 4 global]  -> indices 12..15
 _CPP_FEATURE_SLICE = slice(12, 16)
+
+
+def _apply_common_style(ax, title: str, xlabel: str, ylabel: str) -> None:
+    ax.set_title(title,   fontsize=_TITLE_SIZE, fontweight="bold", pad=8)
+    ax.set_xlabel(xlabel, fontsize=_LABEL_SIZE)
+    ax.set_ylabel(ylabel, fontsize=_LABEL_SIZE)
+    ax.tick_params(axis="both", labelsize=_TICK_SIZE)
+    ax.grid(True, alpha=0.3)
 
 
 # -----------------------------------------------------------------------------
@@ -83,7 +96,7 @@ def run_ppo_episode(
     seed               : RNG seed passed to env.reset()
     deterministic      : whether to use the greedy policy
     zero_cpp_features  : if True, set obs[12:16] = 0 before prediction
-                         (feature perturbation test — Problem 2)
+                         (feature perturbation test)
 
     Returns
     -------
@@ -132,11 +145,6 @@ def _run_hold_episode(env: AMMEnvironment, seed: int) -> float:
     Compute the net PnL of a 'full deployment at step 0, never rebalance'
     strategy analytically from the environment's data slice.
 
-    No environment stepping is needed — only env.reset() to pin the start
-    index so we compare against the exact same episode window.
-
-    Hold PnL = sum(volume[i] * fee_tier * agent_share) - IL(open -> close)
-
     Returns
     -------
     float : net_pnl for this episode window
@@ -150,13 +158,11 @@ def _run_hold_episode(env: AMMEnvironment, seed: int) -> float:
     pool_tvl = float(env.data.iloc[start]["total_pool_liquidity_usd"])
     agent_share = initial_capital / pool_tvl if pool_tvl > 0 else 0.0
 
-    # Fee income: proportional share of each step's swap volume
     total_fees = float(
         (data_slice["volume"] * env.fee_tier * agent_share).sum()
     )
 
-    # Impermanent loss: closed-form formula on open-to-close price ratio
-    open_price = float(env.data.iloc[start]["price"])
+    open_price  = float(env.data.iloc[start]["price"])
     close_price = float(env.data.iloc[min(end, len(env.data) - 1)]["price"])
 
     if open_price > 0 and close_price > 0:
@@ -180,20 +186,20 @@ def _run_random_episode(env: AMMEnvironment, seed: int) -> float:
     env.reset(seed=seed)
     done = False
     total_fees = 0.0
-    total_il = 0.0
+    total_il   = 0.0
 
     while not done:
         action = env.action_space.sample()
         _, _, terminated, truncated, info = env.step(int(action))
         done = terminated or truncated
         total_fees += float(info.get("fees_earned", 0.0))
-        total_il += float(info.get("impermanent_loss", 0.0))
+        total_il   += float(info.get("impermanent_loss", 0.0))
 
     return total_fees - total_il
 
 
 # -----------------------------------------------------------------------------
-# Problem 3 + 1 + 2 — comprehensive multi-episode evaluation
+# Comprehensive multi-episode evaluation
 # -----------------------------------------------------------------------------
 
 def run_comprehensive_evaluation(
@@ -203,15 +209,14 @@ def run_comprehensive_evaluation(
     deterministic: bool = True,
 ) -> dict:
     """
-    Run all three robustness checks over *n_episodes* different start seeds
-    and return a summary dict with statistics for each strategy.
+    Run all three robustness checks over n_episodes different start seeds.
 
     Strategies evaluated
     --------------------
-    ppo          : PPO agent with full observation (Problem 3)
-    hold         : hold-100% strategy, computed analytically (Problem 1)
-    random       : random action policy (Problem 1)
-    ppo_no_cpp   : PPO agent with C++ features zeroed (Problem 2)
+    ppo        : PPO agent with full observation
+    hold       : hold-100% strategy, computed analytically
+    random     : random action policy
+    ppo_no_cpp : PPO agent with C++ features zeroed
 
     Returns
     -------
@@ -220,8 +225,8 @@ def run_comprehensive_evaluation(
     """
     seeds = list(range(n_episodes))
 
-    ppo_pnls: list[float] = []
-    hold_pnls: list[float] = []
+    ppo_pnls:    list[float] = []
+    hold_pnls:   list[float] = []
     random_pnls: list[float] = []
     no_cpp_pnls: list[float] = []
 
@@ -230,17 +235,10 @@ def run_comprehensive_evaluation(
     print(f"{'='*60}")
 
     for i, seed in enumerate(seeds):
-        # PPO agent — full observation
         ep = run_ppo_episode(ppo_model, env, seed=seed, deterministic=deterministic)
         ppo_pnls.append(ep["net_pnl"])
-
-        # Hold baseline (analytical, same window)
         hold_pnls.append(_run_hold_episode(env, seed=seed))
-
-        # Random agent baseline
         random_pnls.append(_run_random_episode(env, seed=seed))
-
-        # PPO agent — C++ features zeroed (perturbation test)
         ep_no = run_ppo_episode(
             ppo_model, env, seed=seed,
             deterministic=deterministic,
@@ -256,9 +254,9 @@ def run_comprehensive_evaluation(
         return {"pnls": pnls, "mean": float(arr.mean()), "std": float(arr.std())}
 
     results = {
-        "ppo": _stats(ppo_pnls),
-        "hold": _stats(hold_pnls),
-        "random": _stats(random_pnls),
+        "ppo":        _stats(ppo_pnls),
+        "hold":       _stats(hold_pnls),
+        "random":     _stats(random_pnls),
         "ppo_no_cpp": _stats(no_cpp_pnls),
     }
 
@@ -267,7 +265,6 @@ def run_comprehensive_evaluation(
 
 
 def _print_results_table(results: dict) -> None:
-    """Print a formatted results table to stdout."""
     print(f"\n{'='*60}")
     print("EVALUATION RESULTS")
     print(f"{'='*60}")
@@ -276,22 +273,21 @@ def _print_results_table(results: dict) -> None:
 
     initial_capital = ENV_CONFIG["initial_capital"]
     rows = [
-        ("PPO Agent (full features)", "ppo"),
-        ("Hold (full deployment)", "hold"),
-        ("Random Agent", "random"),
+        ("PPO Agent (full features)",   "ppo"),
+        ("Hold (full deployment)",       "hold"),
+        ("Random Agent",                 "random"),
         ("PPO Agent (no C++ features)", "ppo_no_cpp"),
     ]
     for label, key in rows:
-        m = results[key]["mean"]
-        s = results[key]["std"]
+        m   = results[key]["mean"]
+        s   = results[key]["std"]
         ret = (m / initial_capital) * 100
         print(f"{label:<32} ${m:>+13.2f} ±{s:>9.2f} {ret:>+9.3f}%")
     print(f"{'='*60}\n")
 
-    # Feature perturbation delta
-    ppo_mean = results["ppo"]["mean"]
+    ppo_mean    = results["ppo"]["mean"]
     no_cpp_mean = results["ppo_no_cpp"]["mean"]
-    delta = ppo_mean - no_cpp_mean
+    delta       = ppo_mean - no_cpp_mean
     print(
         f"C++ Feature Perturbation Effect:  "
         f"PPO ({ppo_mean:+.2f}) vs PPO-no-cpp ({no_cpp_mean:+.2f})"
@@ -305,7 +301,7 @@ def _print_results_table(results: dict) -> None:
 
 
 # -----------------------------------------------------------------------------
-# Comparison plot (Problems 1 + 2)
+# Comparison plot (multi-episode)
 # -----------------------------------------------------------------------------
 
 def plot_comparison_results(
@@ -313,7 +309,7 @@ def plot_comparison_results(
     save_path: Optional[str] = None,
 ) -> None:
     """
-    Render a two-panel comparison figure.
+    Two-panel strategy comparison figure.
 
     Left  — mean ± std net PnL bar chart for all four strategies.
     Right — PnL distribution: PPO vs PPO-no-cpp (feature perturbation).
@@ -324,71 +320,67 @@ def plot_comparison_results(
         fontsize=14, fontweight="bold",
     )
 
-    # Left: Bar chart ─────────────────────────────────────────────────────────
+    # Left: Bar chart
     ax = axes[0]
     labels = ["PPO\n(full)", "Hold", "Random", "PPO\n(no C++)"]
-    keys = ["ppo", "hold", "random", "ppo_no_cpp"]
+    keys   = ["ppo", "hold", "random", "ppo_no_cpp"]
     colors = ["#2ecc71", "#3498db", "#e74c3c", "#f39c12"]
 
     means = [results[k]["mean"] for k in keys]
-    stds = [results[k]["std"] for k in keys]
+    stds  = [results[k]["std"]  for k in keys]
 
-    bars = ax.bar(labels, means, color=colors, alpha=0.82, edgecolor="white", linewidth=1.2)
-    ax.errorbar(
-        range(len(labels)), means, yerr=stds,
-        fmt="none", color="black", capsize=6, linewidth=1.5,
-    )
+    bars = ax.bar(labels, means, color=colors, alpha=0.82,
+                  edgecolor="white", linewidth=1.2)
+    ax.errorbar(range(len(labels)), means, yerr=stds,
+                fmt="none", color="black", capsize=6, linewidth=1.5)
     ax.axhline(0, color="black", linewidth=0.8, linestyle="--", alpha=0.5)
 
     for bar, m, s in zip(bars, means, stds):
         ypos = m + s + abs(max(means, default=1) * 0.03)
         ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            ypos,
+            bar.get_x() + bar.get_width() / 2, ypos,
             f"${m:+.2f}",
-            ha="center", va="bottom", fontsize=9, fontweight="bold",
+            ha="center", va="bottom", fontsize=_ANNOT_SIZE, fontweight="bold",
         )
 
-    ax.set_title("Mean Net PnL ± Std  (30 episodes)")
-    ax.set_ylabel("Net PnL (USD)")
+    _apply_common_style(ax, "Mean Net PnL ± Std  (30 episodes)", "", "Net PnL (USD)")
+    ax.set_xticklabels(labels, fontsize=_TICK_SIZE)
     ax.yaxis.set_major_formatter(
-        mticker.FuncFormatter(lambda x, _: f"${x:+,.2f}")
-    )
+        mticker.FuncFormatter(lambda x, _: f"${x:+,.2f}"))
     ax.grid(True, alpha=0.3, axis="y")
 
-    # Right: Distribution — PPO vs PPO-no-cpp ─────────────────────────────────
+    # Right: Distribution — PPO vs PPO-no-cpp
     ax = axes[1]
-    ppo_pnls = np.array(results["ppo"]["pnls"])
+    ppo_pnls    = np.array(results["ppo"]["pnls"])
     no_cpp_pnls = np.array(results["ppo_no_cpp"]["pnls"])
 
     all_vals = np.concatenate([ppo_pnls, no_cpp_pnls])
     bins = np.linspace(all_vals.min() - 1, all_vals.max() + 1, 20)
 
-    ax.hist(ppo_pnls, bins=bins, alpha=0.55, color="#2ecc71",
+    ax.hist(ppo_pnls,    bins=bins, alpha=0.55, color="#2ecc71",
             label="PPO (full features)")
     ax.hist(no_cpp_pnls, bins=bins, alpha=0.55, color="#f39c12",
             label="PPO (C++ zeroed)")
-    ax.axvline(ppo_pnls.mean(), color="#2ecc71", linewidth=2.0, linestyle="--",
+    ax.axvline(ppo_pnls.mean(),    color="#2ecc71", linewidth=2.0, linestyle="--",
                label=f"PPO mean: ${ppo_pnls.mean():+.2f}")
     ax.axvline(no_cpp_pnls.mean(), color="#f39c12", linewidth=2.0, linestyle="--",
                label=f"No-CPP mean: ${no_cpp_pnls.mean():+.2f}")
     ax.axvline(0, color="black", linewidth=0.8, linestyle=":", alpha=0.5)
 
-    ax.set_title("Feature Perturbation Test\n(C++ features zeroed vs full)")
-    ax.set_xlabel("Net PnL (USD)")
-    ax.set_ylabel("Episode Count")
-    ax.legend(fontsize=8)
-    ax.grid(True, alpha=0.3)
+    _apply_common_style(ax,
+        "Feature Perturbation Test\n(C++ features zeroed vs full)",
+        "Net PnL (USD)", "Episode Count")
+    ax.legend(fontsize=_LEGEND_SIZE)
 
     plt.tight_layout()
     if save_path:
-        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        fig.savefig(save_path, dpi=200, bbox_inches="tight")
         print(f"Comparison figure saved -> {save_path}")
     plt.show()
 
 
 # -----------------------------------------------------------------------------
-# Single-episode plot (unchanged — used for qualitative inspection)
+# Single-episode figure (2×2)
 # -----------------------------------------------------------------------------
 
 def _action_legend(n: int) -> list[mpatches.Patch]:
@@ -400,139 +392,93 @@ def _action_legend(n: int) -> list[mpatches.Patch]:
 
 def plot_episode_metrics(
     ppo_result: dict,
-    n_actions: int = 7,
-    save_path: Optional[str] = None,
+    n_actions:  int = 7,
+    save_path:  Optional[str] = None,
 ) -> None:
     """
-    Render the 2 x 3 single-episode evaluation figure.
+    Figure 5.3 — single-episode diagnostics in a 2×2 layout.
 
-    Parameters
-    ----------
-    ppo_result : output of run_ppo_episode()
-    n_actions  : number of discrete actions (default 7)
-    save_path  : optional path to save the figure
+    Panels
+    ------
+    [0,0]  Cumulative Reward
+    [0,1]  Portfolio Value & Action Decisions
+    [1,0]  Fee Income vs Impermanent Loss per Step
+    [1,1]  Capital Allocation Over Time
     """
-    rewards = np.asarray(ppo_result["rewards"])
-    fees = np.asarray(ppo_result["fees"])
-    il = np.asarray(ppo_result["il"])
-    values = np.asarray(ppo_result["values"])
-    actions = ppo_result["actions"]
-    capital = np.asarray(ppo_result["capital"])
+    rewards  = np.asarray(ppo_result["rewards"])
+    fees     = np.asarray(ppo_result["fees"])
+    il       = np.asarray(ppo_result["il"])
+    values   = np.asarray(ppo_result["values"])
+    actions  = ppo_result["actions"]
+    capital  = np.asarray(ppo_result["capital"])
     positions = np.asarray(ppo_result["positions"])
-    steps = np.arange(len(rewards))
+    steps    = np.arange(len(rewards))
 
-    fig, axes = plt.subplots(2, 3, figsize=(18, 9))
-    fig.suptitle("PPO Agent — Evaluation Episode", fontsize=15, fontweight="bold", y=1.01)
+    fig, axes = plt.subplots(2, 2, figsize=(16, 11))
+    fig.suptitle("PPO Agent — Evaluation Episode",
+                 fontsize=16, fontweight="bold", y=1.01)
 
-    # [0,0] Cumulative Reward
+    # [0,0] Cumulative Reward ─────────────────────────────────────────────
     ax = axes[0, 0]
     cum_reward = np.cumsum(rewards)
-    ax.plot(steps, cum_reward, color="steelblue", linewidth=1.8)
-    ax.axhline(0, color="black", linewidth=0.7, linestyle="--", alpha=0.4)
+    ax.plot(steps, cum_reward, color="steelblue", linewidth=2.0)
+    ax.axhline(0, color="black", linewidth=0.8, linestyle="--", alpha=0.4)
     ax.fill_between(steps, 0, cum_reward,
                     where=(cum_reward >= 0), alpha=0.15, color="steelblue")
     ax.fill_between(steps, 0, cum_reward,
-                    where=(cum_reward < 0), alpha=0.15, color="red")
-    ax.set_title("Cumulative Reward")
-    ax.set_xlabel("Step")
-    ax.set_ylabel("Reward")
+                    where=(cum_reward < 0),  alpha=0.15, color="red")
+    _apply_common_style(ax, "Cumulative Reward", "Step", "Reward")
 
-    # [0,1] Portfolio Value + Action overlay
+    # [0,1] Portfolio Value + Action overlay ──────────────────────────────
     ax = axes[0, 1]
     for step, action in enumerate(actions):
-        ax.axvspan(step, step + 1, color=_ACTION_COLORS[action], alpha=0.12, linewidth=0)
-    ax.plot(steps, values, color="purple", linewidth=2.0, zorder=3, label="Portfolio Value")
+        ax.axvspan(step, step + 1,
+                   color=_ACTION_COLORS[action], alpha=0.12, linewidth=0)
+    ax.plot(steps, values, color="purple", linewidth=2.2, zorder=3,
+            label="Portfolio Value")
     ax.axhline(
         ENV_CONFIG["initial_capital"],
-        color="black", linewidth=0.9, linestyle="--", alpha=0.5,
+        color="black", linewidth=1.0, linestyle="--", alpha=0.5,
         label="Initial Capital", zorder=2,
     )
-    line_handle = plt.Line2D([0], [0], color="purple", linewidth=2.0, label="Portfolio Value")
-    ic_handle = plt.Line2D([0], [0], color="black", linewidth=0.9,
-                           linestyle="--", alpha=0.6, label="Initial Capital")
-    legend_elements = [line_handle, ic_handle] + _action_legend(n_actions)
-    ax.legend(handles=legend_elements, fontsize=6.5, loc="lower right", ncol=2)
-    ax.set_title("Portfolio Value & Action Decisions")
-    ax.set_xlabel("Step")
-    ax.set_ylabel("Value ($)")
-    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"${x:,.0f}"))
+    line_handle = plt.Line2D([0], [0], color="purple", linewidth=2.2,
+                             label="Portfolio Value")
+    ic_handle   = plt.Line2D([0], [0], color="black", linewidth=1.0,
+                             linestyle="--", alpha=0.6, label="Initial Capital")
+    ax.legend(handles=[line_handle, ic_handle] + _action_legend(n_actions),
+              fontsize=_LEGEND_SIZE - 1, loc="lower right", ncol=2)
+    ax.yaxis.set_major_formatter(
+        mticker.FuncFormatter(lambda x, _: f"${x:,.0f}"))
+    _apply_common_style(ax, "Portfolio Value & Action Decisions",
+                        "Step", "Value ($)")
 
-    # [0,2] Fee Income vs IL per Step
-    ax = axes[0, 2]
-    ax.plot(steps, fees, color="green", linewidth=1.4, label="Fees")
-    ax.plot(steps, il, color="orange", linewidth=1.4, label="IL")
-    ax.fill_between(steps, fees, il, where=(fees >= il), alpha=0.12, color="green",
-                    label="Fee surplus")
-    ax.fill_between(steps, fees, il, where=(fees < il), alpha=0.12, color="orange",
-                    label="IL surplus")
-    ax.set_title("Fee Income vs Impermanent Loss per Step")
-    ax.set_xlabel("Step")
-    ax.set_ylabel("USD")
-    ax.legend(fontsize=8)
-
-    # [1,0] Capital Allocation
+    # [1,0] Fee Income vs IL per Step ─────────────────────────────────────
     ax = axes[1, 0]
+    ax.plot(steps, fees, color="green",  linewidth=1.6, label="Fees")
+    ax.plot(steps, il,   color="orange", linewidth=1.6, label="IL")
+    ax.fill_between(steps, fees, il, where=(fees >= il),
+                    alpha=0.12, color="green",  label="Fee surplus")
+    ax.fill_between(steps, fees, il, where=(fees < il),
+                    alpha=0.12, color="orange", label="IL surplus")
+    ax.legend(fontsize=_LEGEND_SIZE)
+    _apply_common_style(ax, "Fee Income vs Impermanent Loss per Step",
+                        "Step", "USD")
+
+    # [1,1] Capital Allocation ────────────────────────────────────────────
+    ax = axes[1, 1]
     ax.stackplot(
         steps, capital, positions,
         labels=["Available Capital", "Deployed (Pool 0)"],
         colors=["#5B9BD5", "#ED7D31"],
         alpha=0.80,
     )
-    ax.set_title("Capital Allocation Over Time")
-    ax.set_xlabel("Step")
-    ax.set_ylabel("USD")
-    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda x, _: f"${x:,.0f}"))
-    ax.legend(fontsize=8)
-
-    # [1,1] Net PnL (cumulative fees - IL)
-    ax = axes[1, 1]
-    net_pnl = np.cumsum(fees) - np.cumsum(il)
-    ax.plot(steps, net_pnl, color="teal", linewidth=1.8)
-    ax.axhline(0, color="black", linewidth=0.7, linestyle="--", alpha=0.4,
-               label="Break-even")
-    ax.fill_between(steps, 0, net_pnl, where=(net_pnl >= 0), alpha=0.15,
-                    color="teal", label="Profit")
-    ax.fill_between(steps, 0, net_pnl, where=(net_pnl < 0), alpha=0.15,
-                    color="red", label="Loss")
-    final_pnl = float(net_pnl[-1])
-    ax.annotate(
-        f"Final: ${final_pnl:+.2f}",
-        xy=(steps[-1], final_pnl),
-        xytext=(-70, 14), textcoords="offset points",
-        fontsize=8, color="teal",
-        arrowprops=dict(arrowstyle="->", color="teal", lw=1.0),
-    )
-    ax.set_title("Net PnL  (Cumulative Fees - IL)")
-    ax.set_xlabel("Step")
-    ax.set_ylabel("USD")
-    ax.legend(fontsize=8)
-
-    # [1,2] Action Timeline
-    ax = axes[1, 2]
-    for step, action in enumerate(actions):
-        ax.axvline(step, color=_ACTION_COLORS[action], linewidth=1.0, alpha=0.75)
-    ax.legend(handles=_action_legend(n_actions), fontsize=6.5, loc="upper right", ncol=2)
-    ax.set_title("Action Timeline")
-    ax.set_xlabel("Step")
-    ax.set_yticks([])
-    ax.grid(True, alpha=0.2, axis="x")
-
-    for ax in axes.flat:
-        ax.grid(True, alpha=0.3)
-
-    summary = (
-        f"Episode summary  |  "
-        f"Total reward: {float(np.sum(rewards)):+.4f}  |  "
-        f"Total fees: ${float(np.sum(fees)):.2f}  |  "
-        f"Total IL: ${float(np.sum(il)):.2f}  |  "
-        f"Net PnL: ${final_pnl:+.2f}  |  "
-        f"Final value: ${float(values[-1]):,.2f}"
-    )
-    fig.text(0.5, -0.01, summary, ha="center", fontsize=9,
-             style="italic", color="dimgray")
+    ax.yaxis.set_major_formatter(
+        mticker.FuncFormatter(lambda x, _: f"${x:,.0f}"))
+    ax.legend(fontsize=_LEGEND_SIZE)
+    _apply_common_style(ax, "Capital Allocation Over Time", "Step", "USD")
 
     plt.tight_layout()
     if save_path:
-        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+        fig.savefig(save_path, dpi=200, bbox_inches="tight")
         print(f"Evaluation figure saved -> {save_path}")
     plt.show()
