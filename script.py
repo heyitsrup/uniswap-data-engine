@@ -40,7 +40,7 @@ def extract_single_pool(client, start_timestamp, end_timestamp):
 
     extractor = BulkExtractor(
         fetcher=fetcher,
-        rate_limit_delay=0  # disable internal delay
+        rate_limit_delay=0
     )
 
     swaps_file = f"raw_data/{POOL_TO_EXTRACT.pool_name}_swaps.csv"
@@ -357,6 +357,7 @@ def run_ppo_agent(base_env, eval_env):
 # ========================
 # EVALUTION
 # ========================
+
 import numpy as np
 from ppo_agent import (
     load_best_model,
@@ -452,9 +453,9 @@ def run_evaluation(model, vec_env, eval_env):
 # ========================
 
 def main():
-    # run_extraction()
-    # compile_cpp()
-    # run_preprocessing()
+    run_extraction()
+    compile_cpp()
+    run_preprocessing()
     base_env, eval_env = run_environment()
     model, vec_env, eval_env = run_ppo_agent(base_env, eval_env)
     run_evaluation(model, vec_env, eval_env)
