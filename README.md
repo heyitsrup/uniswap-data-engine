@@ -1,4 +1,4 @@
-# ON-CHAIN DATA ENGINE FOR SIGNAL-DRIVEN LIQUIDITY ANALYSIS IN AUTOMATED MARKET MAKERS
+# On-Chain Data Engine for Signal-Driven Liquidity Analysis in Automated Market Makers
 
 **Undergraduate Dissertation — Computer Science**
 
