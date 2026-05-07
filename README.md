@@ -1,6 +1,6 @@
 # On-Chain Data Engine for Signal-Driven Liquidity Analysis in Automated Market Makers
 
-**[https://github.com/heyitsrup/uniswap-data-engine/blob/main/report.pdf](Undergraduate Dissertation — Computer Science)**
+**[[https://github.com/heyitsrup/uniswap-data-engine/blob/main/report.pdf]](Undergraduate Dissertation — Computer Science)**
 
 Built a C++ data engine ingesting tick-level Uniswap V3 pool data via the Codex.io API, computing per-pool features across block-aligned windows. Trained a Deep Q-Network agent in a Gymnasium RL environment to dynamically allocate liquidity across pools, evaluating learned policy vs. static and equal-weight baselines.
 
