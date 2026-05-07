@@ -1,8 +1,8 @@
-# Uniswap V3 Liquidity Provision via Reinforcement Learning
+# ON-CHAIN DATA ENGINE FOR SIGNAL-DRIVEN LIQUIDITY ANALYSIS IN AUTOMATED MARKET MAKERS
 
 **Undergraduate Dissertation — Computer Science**
 
-A full end-to-end research system that trains a PPO agent to manage liquidity positions on Uniswap V3, using on-chain data ingested from the Codex.io API and processed by a custom C++ feature-engineering engine.
+Built a C++ data engine ingesting tick-level Uniswap V3 pool data via the Codex.io API, computing per-pool features across block-aligned windows. Trained a Deep Q-Network agent in a Gymnasium RL environment to dynamically allocate liquidity across pools, evaluating learned policy vs. static and equal-weight baselines.
 
 ---
 
